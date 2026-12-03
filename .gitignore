@@ -1,0 +1,21 @@
+.env
+*.env
+!.env.example
+*.key
+*.pem
+*.pub.bak
+id_*
+*.log
+*.mp4
+*.mkv
+*.iso
+*.qcow2
+*.img
+# docker en data
+**/data/
+**/media/
+**/world/
+**/postgres/
+**/redis/
+# lokale notities
+*.local.md

@@ -1,0 +1,54 @@
+# VM-inventaris
+
+Overzicht van de drie Debian-VM's die in de buitenste Proxmox-machine draaien. IP-adressen, gateway en Tailscale-gegevens staan in [`docs/network/ip-plan.md`](../docs/network/ip-plan.md) en worden hier bewust niet herhaald.
+
+> Laatst gecontroleerd: `<datum>`
+
+## Hardware per VM
+
+| Eigenschap | `edge01` | `media01` | `game01` |
+|---|---|---|---|
+| Rol | Traefik, interne DNS, Tailscale | Jellyfin, Authentik, PostgreSQL, adminapp, uitnodigingspagina, Tailscale | Minecraft, wereldkaartservice, Tailscale |
+| Proxmox VM-ID | `<id>` | `<id>` | `<id>` |
+| CPU (cores / sockets) | 1 / 1 | 2 / 1 | 2 / 1 |
+| Geheugen (MiB) | 1536 | 5632 | 3584 |
+| Schijf (GB) | 10 | 28 | 12 |
+| Opslag in Proxmox | `<storage-naam>` | `<storage-naam>` | `<storage-naam>` |
+| Netwerkkaart | VirtIO | VirtIO | VirtIO |
+| Bridge | `vmbr0` | `vmbr0` | `vmbr0` |
+| Proxmox-firewall op de NIC | uit | uit | uit |
+| Interfacenaam in Debian | `ens18` | `ens18` | `ens18` |
+
+## Software
+
+| Eigenschap | Waarde |
+|---|---|
+| Besturingssysteem | Debian 13 "Trixie" (`<exacte versie, zie /etc/debian_version>`) |
+| Kernel | `6.12.118+deb13-amd64` (`<datum van controle>`) |
+| Installatiemedium | Debian-ISO van de docent (`<bestandsnaam>`) |
+| Installatiewijze | Handmatige installatie per VM, zonder desktopomgeving, met SSH-server en standaardsysteemhulpmiddelen |
+| Beheergebruiker | `sander` (niet-root, lid van groep `sudo`) |
+| Netwerkbeheer | NetworkManager (`nmcli`) |
+| Tailscale | Installatiescript van tailscale.com, daarna `tailscale up` met hostname en tag |
+| Docker Engine en Compose v2 | `<nog te installeren / versie>` |
+
+## Aandachtspunten
+
+- De VM's gebruiken **geen** extra bridge of VLAN, zoals de opdracht vereist.
+- Er wordt **geen** applicatieworkload op de Proxmox-host zelf uitgevoerd.
+- Geheugen is vast toegewezen en er is geen overcommit (zie [`resource-budget.md`](../docs/architecture/resource-budget.md)).
+- Maximaal één tijdelijke snapshot per VM, en die wordt na de test verwijderd. Huidige snapshots: `<geen>`.
+
+## Controleopdrachten
+
+```bash
+# in elke VM
+hostnamectl
+cat /etc/debian_version
+nproc
+free -m
+lsblk
+ip -br a
+```
+
+Aan de Proxmox-kant staat dezelfde informatie onder **VM → Hardware** en **VM → Summary**.

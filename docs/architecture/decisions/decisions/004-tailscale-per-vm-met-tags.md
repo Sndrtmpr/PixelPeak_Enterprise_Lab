@@ -1,7 +1,6 @@
 # 004 – Tailscale op elke VM met een eigen tag
 
-- **Status:** aanvaard
-- **Datum:** `<datum>`
+- **Datum:** `28/11/2026`
 
 ## Context
 Tailscale levert externe bereikbaarheid. De opdracht eist drie afzonderlijke tailnet-nodes met herkenbare hostnames en een eigen tag per node. Subnetroutes en exit nodes zijn niet toegestaan, en lidmaatschap van het tailnet mag niet automatisch toegang tot alle nodes of poorten geven.

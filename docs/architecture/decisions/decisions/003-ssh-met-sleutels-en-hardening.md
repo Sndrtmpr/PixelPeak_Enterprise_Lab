@@ -1,7 +1,6 @@
 # 003 – SSH met sleutels en wachtwoordlogin uitschakelen
 
-- **Status:** aanvaard
-- **Datum:** `<datum>`
+- **Datum:** `28/11/2026`
 
 ## Context
 De opdracht vraagt beheer via SSH-sleutels en beperkt beheer tot de IT-beheerdersrol. SSH wordt niet door Authentik afgehandeld en moet apart beveiligd worden met Linux-accounts en sleutels.

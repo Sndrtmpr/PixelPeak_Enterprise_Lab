@@ -1,7 +1,6 @@
 # 002 – Statisch IP via NetworkManager met masker /16
 
-- **Status:** aanvaard
-- **Datum:** `<datum>`
+- **Datum:** `27/11/2026`
 
 ## Context
 De VM's moeten een vast adres hebben binnen het groepsblok van `10.20.27.0/24`, met het labmasker `/16` en de door de docent opgegeven gateway (`10.20.0.1`). Na de Debian-installatie bleek NetworkManager het netwerk te beheren. `/etc/network/interfaces` bevat alleen `lo`.

@@ -1,0 +1,35 @@
+# 006 – Docker installeren
+
+- **Datum:** `07/12/2026`
+
+Docker insalleren op alle 3 de VM's.
+
+Op https://docs.docker.com/engine/install/debian/ staat hoe docker kan geïnstalleerd worden.
+
+Hier staat dat er op voorhand best gekeken wordt of er geen conflicten met bestaande software kunnen zijn via:
+
+>dpkg -l | grep -E "docker|podman|containerd|runc"
+
+Best wordt op voorhand gekeken of er geen firewall conflicten zullen zijn. Hoewel er zelf nog niets is ingesteld qua firewall, neem ik het zekere voor het onzekere en voer uit:
+
+>systemctl is-active ufw firewalld
+>sudo nft list ruleset 
+
+Vervolgens:
+
+>sudo apt update
+>sudo apt install -y ca-certificates curl
+>sudo install -m 0755 -d /etc/apt/keyrings
+>sudo curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+>sudo chmod a+r /etc/apt/keyrings/docker.asc
+
+>sudo tee /etc/apt/sources.list.d/docker.sources <<EOF
+>Types: deb
+>URIs: https://download.docker.com/linux/debian
+>Suites: $(. /etc/os-release && echo "$VERSION_CODENAME")
+>Components: stable
+>Signed-By: /etc/apt/keyrings/docker.asc
+>EOF
+
+>sudo apt update
+>sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin

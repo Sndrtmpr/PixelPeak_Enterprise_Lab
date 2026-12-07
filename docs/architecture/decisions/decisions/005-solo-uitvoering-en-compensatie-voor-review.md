@@ -3,7 +3,7 @@
 - **Datum:** `28/11/2026`
 
 ## Context
-De opdracht gaat uit van een team van drie, waarbij elke technische wijziging door minstens één ander teamlid wordt nagekeken. Dit project wordt door één student uitgevoerd.
+De opdracht gaat uit van een team van drie, waarbij elke technische wijziging door minstens één ander teamlid wordt nagekeken. Dit project wordt door omstandighede door één student uitgevoerd.
 
 ## Beslissing
 Omdat een onafhankelijke review niet mogelijk is, wordt dat risico op een andere manier beperkt:

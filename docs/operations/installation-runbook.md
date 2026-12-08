@@ -260,7 +260,7 @@ Uitvoer bewaard (zonder publieke IP-adressen) in `docs/network/` of `docs/testin
 
 ## 10. Nog uit te werken
 
-- [ ] Docker Engine en Docker Compose v2 installeren (repository-methode en versiecontrole)
+- [*] Docker Engine en Docker Compose v2 installeren (repository-methode en versiecontrole)
 - [ ] Tailscale-policy aanscherpen (tags, Minecraft-groep, DNS en Traefik voor gewone gebruikers)
 - [ ] Split DNS en interne DNS op `edge01`
 - [ ] Minecraft op `game01`

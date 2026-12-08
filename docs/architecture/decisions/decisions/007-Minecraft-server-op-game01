@@ -1,0 +1,44 @@
+# 007 - Minecraft-server op game01: configuratie en beperkingen
+
+- **Datum:** 2026-12-08
+- **Status:** voorgesteld, nog niet uitgerold op `game01`
+- **Gerelateerd:** [`004-tailscale-per-vm-met-tags.md`](004-tailscale-per-vm-met-tags.md), [`006-docker-installeren-via-officiele-repository.md`](006-docker-installeren-via-officiele-repository.md), [`../../access/tailscale-policy.md`](../../access/tailscale-policy.md)
+
+## Context
+
+`game01` draait de Minecraft Java-server voor gecontroleerde playtests. De opdracht legt een kleine, vaste en beperkte opstelling op: vanilla, een vastgelegde serverversie, maximaal vijf spelers, maximaal 2 GB Java-heap, een containerlimiet van maximaal 2,5 GB RAM, `online-mode` en whitelist aan, RCON uit en een persistent volume voor de wereld. De VM heeft 3,5 GB RAM, waarvan een deel nodig is voor het besturingssysteem, Tailscale, Docker en later de wereldkaartservice.
+
+## Beslissing
+
+Ik draai de server met Docker Compose, met het image `itzg/minecraft-server`, `TYPE=VANILLA` en een vaste `VERSION`. De configuratie staat in [`game01/minecraft/compose.yaml`](../../../game01/minecraft/compose.yaml). Variabele waarden (versie, image-tag, adressen en whitelist) staan in een `.env` die buiten Git blijft. In Git staat alleen `.env.example`.
+
+| Eis uit de opdracht | Instelling | Reden |
+|---|---|---|
+| Vanilla, geen mods | `TYPE: VANILLA` | Kleinste aanvalsoppervlak en geen pluginbeheer |
+| Vastgelegde versie | `VERSION` en `MC_IMAGE_TAG` uit `.env`, geen `latest` | Reproduceerbaar en getest met dezelfde client |
+| EULA expliciet aanvaard | `EULA: "TRUE"` in de Compose-file | De opdracht vraagt een expliciete, lokale aanvaarding |
+| Maximaal vijf spelers | `MAX_PLAYERS: 5` | Past bij de kleine lab-VM |
+| Maximaal 2 GB heap | `MEMORY: 2G` | Heap blijft onder het containerlimiet |
+| Containerlimiet 2,5 GB | `mem_limit: 2560m`, `memswap_limit: 2560m` | Geen swap bovenop het limiet |
+| Beperkte afstanden | `VIEW_DISTANCE: 8`, `SIMULATION_DISTANCE: 6` | Minder CPU en RAM per speler |
+| `online-mode` aan | `ONLINE_MODE: "TRUE"` | Spelers authenticeren met een echt Minecraft-account |
+| Whitelist aan | `ENABLE_WHITELIST` en `ENFORCE_WHITELIST` aan, lijst uit `.env` | Tweede, applicatiespecifieke controle naast de Tailscale-policy |
+| RCON uit | `ENABLE_RCON: "FALSE"`, geen RCON-poort gepubliceerd | Geen beheerpoort op de server |
+| Persistente wereld | benoemd volume `mc-data` op `/data` | De wereld overleeft herstart en herstel |
+| Geen publieke port forwarding | poort 25565 alleen gebonden aan het LAN-adres en het Tailscale-adres van `game01` | Geen binding op alle interfaces |
+| Geen privileged container | `no-new-privileges:true`, geen extra capabilities | Minimale rechten |
+
+Ik koos `cpus: 1.5` zodat de server de twee vCPU's van `game01` niet volledig bezet en SSH, Tailscale en de latere kaartservice bereikbaar blijven. Een healthcheck met `mc-health` en een `restart: unless-stopped` zorgen voor herstel na een crash of herstart van de VM.
+
+## Alternatieven
+
+- **Paper of een andere lichte variant.** Meer prestaties en instelbaarheid, maar de opdracht vraagt vanilla tenzij de docent een variant goedkeurt. Ik hou het bij vanilla.
+- **Poort publiceren op alle interfaces (`25565:25565`).** Eenvoudiger, maar Docker opent dan de poort in de firewall voor elke interface. Binden aan twee expliciete adressen volgt de opdracht (lokaal en via Tailscale) en voorkomt onbedoelde bereikbaarheid.
+- **Whitelist in Git.** Handig, maar gebruikersnamen horen bij personen. Ik zet de lijst in `.env`.
+
+## Gevolgen en aandachtspunten
+
+- De serverversie en de Java-versie in de image-tag moeten bij elkaar passen. Ik leg beide pas vast nadat ik ze testte met mijn Minecraft-client.
+- Poort 25565 is gebonden aan het Tailscale-adres. Als Docker start voordat `tailscaled` het adres heeft, kan de binding mislukken. Ik test dit bij een herstart van de VM en documenteer het resultaat.
+- Het geheugenbudget van `game01` is krap: 2,5 GB voor Minecraft, 256 MB voor de kaartwebcontainer en de rest voor het besturingssysteem. Ik monitor het gebruik tijdens de tests (`docker stats`, `free -h`).
+- Tests: `MC-01` (gewhitelistte playtester kan joinen), `MC-02` (niet-toegelaten gebruiker bereikt de server niet en RCON is niet bereikbaar), `VPN-02`, `VPN-03` en de herstarttest voor het behoud van de wereld.

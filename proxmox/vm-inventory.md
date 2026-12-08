@@ -30,14 +30,13 @@ Overzicht van de drie Debian-VM's die in de buitenste Proxmox-machine draaien. I
 | Beheergebruiker | `sander` (niet-root, lid van groep `sudo`) |
 | Netwerkbeheer | NetworkManager (`nmcli`) |
 | Tailscale | Installatiescript van tailscale.com, daarna `tailscale up` met hostname en tag |
-| Docker Engine en Compose v2 | `<nog te installeren / versie>` |
+| Docker Engine en Compose v2 | `Docker version 29.10.1, build c48360f` |
 
 ## Aandachtspunten
 
 - De VM's gebruiken **geen** extra bridge of VLAN, zoals de opdracht vereist.
 - Er wordt **geen** applicatieworkload op de Proxmox-host zelf uitgevoerd.
 - Geheugen is vast toegewezen en er is geen overcommit (zie [`resource-budget.md`](../docs/architecture/resource-budget.md)).
-- Maximaal één tijdelijke snapshot per VM, en die wordt na de test verwijderd. Huidige snapshots: `<geen>`.
 
 ## Controleopdrachten
 

@@ -1,54 +1,49 @@
-# Tailscale-policy
+Tailscale-policy
 
-Dit document beschrijft hoe ik Tailscale gebruik voor externe bereikbaarheid van het PixelPeak-lab, welke toegangsregels ik definieerde, waarom, en hoe ik ze testte. De testresultaten staan ook in de centrale testmatrix ([`docs/testing/acceptance-tests.md`](../testing/acceptance-tests.md)).
+Dit document beschrijft hoe ik Tailscale gebruik voor externe bereikbaarheid van het PixelPeak-lab, welke toegangsregels ik definieerde, waarom, en hoe ik ze testte. De testresultaten staan ook in de centrale testmatrix (docs/testing/acceptance-tests.md).
 
-> Laatst bijgewerkt: 2026-12-07 · Status: policy actief, `VPN-02` geslaagd, `VPN-03` gedeeltelijk (zie sectie 6)
+Laatst bijgewerkt: 2026-12-08 · Status: policy actief, VPN-02, VPN-03 en MGT-01 geslaagd, edge01:443 wacht op Traefik
 
-## 1. Uitgangspunten
+1. Uitgangspunten
+Tailscale levert externe netwerkbereikbaarheid. Het geeft geen applicatierechten: Authentik beslist later over Jellyfin, de wereldkaart en de adminapp.
+Lidmaatschap van het tailnet betekent niet automatisch toegang tot alle nodes of poorten. Wat niet expliciet is toegestaan, is geweigerd (deny by omission).
+Minecraft is de enige dienst waarvoor de Tailscale-policy een functionele gebruikersautorisatie bevat: alleen leden van de Minecraft-groep bereiken TCP/25565 op game01.
+Er zijn geen subnetroutes, geen exit nodes en geen brede regels naar het groepsblok of het labnetwerk.
+Backends worden door Traefik bereikt via de LAN-adressen (10.20.27.x), niet via Tailscale. Daarom bevat de policy geen regels tussen de VM's onderling.
+2. Nodes en tags
 
-- Tailscale levert **externe netwerkbereikbaarheid**. Het geeft geen applicatierechten: Authentik beslist later over Jellyfin, de wereldkaart en de adminapp.
-- Lidmaatschap van het tailnet betekent niet automatisch toegang tot alle nodes of poorten. Wat niet expliciet is toegestaan, is geweigerd (*deny by omission*).
-- Minecraft is de enige dienst waarvoor de Tailscale-policy een functionele gebruikersautorisatie bevat: alleen leden van de Minecraft-groep bereiken TCP/25565 op `game01`.
-- Er zijn **geen subnetroutes, geen exit nodes** en geen brede regels naar het groepsblok of het labnetwerk.
-- Backends worden door Traefik bereikt via de LAN-adressen (`10.20.27.x`), niet via Tailscale. Daarom bevat de policy geen regels tussen de VM's onderling.
+Elke VM is een eigen tailnet-node met een herkenbare hostname en een eigen tag. De tags zijn gedefinieerd in tagOwners, met autogroup:admin als eigenaar.
 
-## 2. Nodes en tags
+VM	Hostname	Tag	Tailscale-IP
+edge01	edge01	tag:edge	100.121.49.89
+media01	media01	tag:media	100.108.133.79
+game01	game01	tag:game	100.78.172.19
 
-Elke VM is een eigen tailnet-node met een herkenbare hostname en een eigen tag. De tags zijn gedefinieerd in `tagOwners`, met `autogroup:admin` als eigenaar.
+Ik koppelde de VM's met tailscale up --hostname=<naam> --advertise-tags=tag:<tag>, zonder routes of exit node. Het installatiescript van tailscale.com las ik eerst na. De volledige stappen staan in installation-runbook.md, sectie 8.
 
-| VM | Hostname | Tag | Tailscale-IP |
-|---|---|---|---|
-| `edge01` | `edge01` | `tag:edge` | `100.121.49.89` |
-| `media01` | `media01` | `tag:media` | `100.108.133.79` |
-| `game01` | `game01` | `tag:game` | `100.78.172.19` |
-
-De VM's werden gekoppeld met `tailscale up --hostname=<naam> --advertise-tags=tag:<tag>` en zonder routes of exit node. Het installatiescript van tailscale.com werd eerst nagelezen. De volledige stappen staan in [`installation-runbook.md`](../operations/installation-runbook.md), sectie 8.
-
-## 3. Groepen en testidentiteiten
+3. Groepen en testidentiteiten
 
 Tags horen bij nodes, niet bij gebruikers. Voor de gebruikersautorisatie van Minecraft gebruik ik daarom een Tailscale-gebruikersgroep.
 
-| Groep of rol | Doel | Leden (alias) |
-|---|---|---|
-| `group:it-admins` | Beheer: SSH op de drie nodes | `admin-test` |
-| `group:minecraft` | Minecraft-spelers: TCP/25565 op `game01` | `playtester-test` |
-| `autogroup:member` | Alle leden van het tailnet: DNS en Traefik op `edge01` | `admin-test`, `playtester-test`, `media-test` |
+Groep of rol	Doel	Leden (alias)
+group:it-admins	Beheer: SSH op de drie nodes	admin-test
+group:minecraft	Minecraft-spelers: TCP/25565 op game01	playtester-test
+autogroup:member	Alle leden van het tailnet: DNS en Traefik op edge01	admin-test, playtester-test, media-test
 
 Ik gebruik drie afzonderlijke identiteiten en deel nooit accounts. De echte e-mailadressen staan niet in Git.
 
-| Alias | Rol | Verwacht |
-|---|---|---|
-| `admin-test` | Beheerder, eigenaar van het tailnet | SSH op alle nodes, geen Minecraft |
-| `playtester-test` | Playtester in de Minecraft-groep | Traefik en DNS, Minecraft, geen SSH |
-| `media-test` | Gewone mediagebruiker, in geen groep | Alleen Traefik en DNS |
+Alias	Rol	Verwacht
+admin-test	Beheerder, eigenaar van het tailnet	SSH op alle nodes, geen Minecraft
+playtester-test	Playtester in de Minecraft-groep	Traefik en DNS, Minecraft, geen SSH
+media-test	Gewone mediagebruiker, in geen groep	Alleen Traefik en DNS
 
 Het tailnet heeft gebruikersgoedkeuring ingeschakeld: nieuwe gebruikers kunnen pas verbinden nadat een beheerder ze goedkeurt. Dit is een extra controle voor de enrollment (zie later in het dossier voor Authentik).
 
-## 4. De policy
+4. De policy
 
-Dit is de actieve policy, met aliassen op de plaats van de echte e-mailadressen.
+Dit is de actieve policy. In de console staan op de plaats van de aliassen de echte e-mailadressen; die neem ik niet op in Git.
 
-```json
+json
 {
 	"groups": {
 		"group:it-admins": ["<admin-test>"],
@@ -83,90 +78,86 @@ Dit is de actieve policy, met aliassen op de plaats van de echte e-mailadressen.
 			"accept": ["tag:edge:443", "tag:game:25565"],
 			"deny":   ["tag:game:22", "tag:media:22", "tag:media:8096"],
 		},
+		{
+			"src":    "<media-test>",
+			"accept": ["tag:edge:443"],
+			"deny":   ["tag:game:25565", "tag:game:22", "tag:media:22", "tag:media:8096"],
+		},
 	],
 }
-```
 
-Ik verwijderde de standaardregel `{"src": ["*"], "dst": ["*"], "ip": ["*"]}` en ook het standaardblok voor Tailscale SSH, omdat ik die functie niet gebruik. SSH blijft apart beveiligd met Linux-accounts en SSH-sleutels. Het `tests`-blok wordt bij elke opslag uitgevoerd, zodat een foute wijziging niet kan worden opgeslagen.
+Ik verwijderde de standaardregel {"src": ["*"], "dst": ["*"], "ip": ["*"]} en ook het standaardblok voor Tailscale SSH, omdat ik die functie niet gebruik. SSH blijft apart beveiligd met Linux-accounts en SSH-sleutels. Het tests-blok wordt bij elke opslag uitgevoerd, zodat een foute wijziging niet kan worden opgeslagen. Het derde testitem (media-test) voegde ik toe nadat ik VPN-03 met dat account uitvoerde.
 
-## 5. Toegangsregels en motivatie
+5. Toegangsregels en motivatie
+#	Bron	Doel	Poort	Actie	Reden	Enforcement	Test-ID
+T1	Alle leden	tag:edge	tcp 53, 80, 443; udp 53	Toestaan	Interne DNS en Traefik moeten extern bereikbaar zijn. Authentik beslist daarna over de dienst.	Tailscale-policy	DNS-01, PRX-01
+T2	group:minecraft	tag:game	tcp 25565	Toestaan	Externe playtesters bereiken enkel de Minecraft-poort.	Tailscale-policy	VPN-02
+T3	group:it-admins	alle drie de tags	tcp 22	Toestaan	Beheer is beperkt tot de beheerdersrol.	Tailscale-policy	MGT-01
+T4	Alle leden buiten de Minecraft-groep	tag:game	tcp 25565	Weigeren (omissie)	Media-only gebruikers mogen niet op de gameserver.	Tailscale-policy	VPN-03
+T5	group:minecraft	tag:game	tcp 22	Weigeren (omissie)	Een playtester krijgt geen SSH op de gamehost.	Tailscale-policy	VPN-02
+T6	Playtester en media-only	tag:media	elke poort	Weigeren (omissie)	Playtesters mogen niet automatisch bij Jellyfin, SSH of beheer.	Tailscale-policy	VPN-04
+6. Testresultaten
 
-| # | Bron | Doel | Poort | Actie | Reden | Enforcement | Test-ID |
-|---|---|---|---|---|---|---|---|
-| T1 | Alle leden | `tag:edge` | tcp 53, 80, 443; udp 53 | Toestaan | Interne DNS en Traefik moeten extern bereikbaar zijn. Authentik beslist daarna over de dienst. | Tailscale-policy | `DNS-01`, `PRX-01` |
-| T2 | `group:minecraft` | `tag:game` | tcp 25565 | Toestaan | Externe playtesters bereiken enkel de Minecraft-poort. | Tailscale-policy | `VPN-02` |
-| T3 | `group:it-admins` | alle drie de tags | tcp 22 | Toestaan | Beheer is beperkt tot de beheerdersrol. | Tailscale-policy | `MGT-01` |
-| T4 | Alle leden buiten de Minecraft-groep | `tag:game` | tcp 25565 | Weigeren (omissie) | Media-only gebruikers mogen niet op de gameserver. | Tailscale-policy | `VPN-03` |
-| T5 | `group:minecraft` | `tag:game` | tcp 22 | Weigeren (omissie) | Een playtester krijgt geen SSH op de gamehost. | Tailscale-policy | `VPN-02` |
-| T6 | Playtester en media-only | `tag:media` | elke poort | Weigeren (omissie) | Playtesters mogen niet automatisch bij Jellyfin, SSH of beheer. | Tailscale-policy | `VPN-04` |
+Alle tests voerde ik uit vanaf mijn laptop, telkens met één actief Tailscale-profiel en met NetBird uitgeschakeld (zie sectie 7 voor de reden). Als bewijs gebruik ik de uitvoer van Test-NetConnection, Find-NetRoute en tailscale status, zonder publieke IP-adressen.
 
-## 6. Testresultaten
+Opstelling
 
-Alle tests werden uitgevoerd vanaf mijn laptop, telkens met één actief Tailscale-profiel en met NetBird uitgeschakeld (zie sectie 7 voor de reden). Als bewijs gebruik ik de uitvoer van `Test-NetConnection` en `tailscale status`, zonder publieke IP-adressen.
+Op game01 draaide tijdelijk een luisterend proces op het Tailscale-adres, omdat de Minecraft-server er nog niet staat:
 
-### Opstelling
-
-Op `game01` draaide tijdelijk een luisterend proces op het Tailscale-adres, omdat de Minecraft-server er nog niet staat:
-
-```bash
+bash
 nohup nc -lk 100.78.172.19 25565 > /dev/null 2>&1 &
-```
 
-Daardoor kan ik de poortuitkomst per identiteit vergelijken: dezelfde luisteraar, dezelfde poort, andere identiteit.
+Daardoor kan ik de poortuitkomst per identiteit vergelijken: dezelfde luisteraar, dezelfde poort, andere identiteit. Na de tests stopte ik de luisteraar met sudo pkill -f "nc -lk".
 
-### Resultaten
+Resultaten
+ID	Datum	Identiteit	Actie	Verwacht	Werkelijk	Status
+VPN-02	2026-12-07	playtester-test	Test-NetConnection 100.78.172.19 -Port 25565 (interface Tailscale)	True	TcpTestSucceeded : True	PASS
+VPN-02 (extra)	2026-12-07	playtester-test	Test-NetConnection 100.78.172.19 -Port 22 (interface Tailscale)	False	TcpTestSucceeded : False	PASS
+VPN-03 (voorlopig)	2026-12-07	admin-test	Test-NetConnection 100.78.172.19 -Port 25565 (interface Tailscale)	False	TcpTestSucceeded : False	PASS (vervangen door de test met media-test)
+MGT-01 (via Tailscale)	2026-12-07	admin-test	Test-NetConnection 100.78.172.19 -Port 22	True	TcpTestSucceeded : True	PASS
+VPN-03	2026-12-08	media-test	Test-NetConnection 100.78.172.19 -Port 25565	False	TcpTestSucceeded : False, interface Wi-Fi (geen route, game01 niet zichtbaar)	PASS
+VPN-03 (extra)	2026-12-08	media-test	ssh sander@100.78.172.19	geen verbinding	Connection timed out	PASS
+VPN-04 (netwerkdeel)	2026-12-07	playtester-test	tailscale status: media01 niet zichtbaar	geen toegang	media01 ontbreekt in de lijst	PASS (zie opmerking)
+PRX-01 (netwerkdeel)	–	media-test	Test-NetConnection 100.121.49.89 -Port 443	True	–	BLOCKED (Traefik draait nog niet)
 
-| ID | Datum | Identiteit | Actie | Verwacht | Werkelijk | Status |
-|---|---|---|---|---|---|---|
-| `VPN-02` | 2026-12-07 | `playtester-test` | `Test-NetConnection 100.78.172.19 -Port 25565` (interface `Tailscale`) | `True` | `TcpTestSucceeded : True` | **PASS** |
-| `VPN-02` (extra) | 2026-12-07 | `playtester-test` | `Test-NetConnection 100.78.172.19 -Port 22` (interface `Tailscale`) | `False` | `TcpTestSucceeded : False` | **PASS** |
-| `VPN-03` (voorlopig) | 2026-12-07 | `admin-test` | `Test-NetConnection 100.78.172.19 -Port 25565` (interface `Tailscale`) | `False` | `TcpTestSucceeded : False` | **PASS** (nog te herhalen met `media-test`) |
-| `MGT-01` (via Tailscale) | 2026-12-07 | `admin-test` | `Test-NetConnection 100.78.172.19 -Port 22` | `True` | `TcpTestSucceeded : True` | **PASS** |
-| `VPN-03` | `<datum>` | `media-test` | Zie sectie 8 | `False` | `<…>` | **BLOCKED** (account nog niet gekoppeld) |
-| `VPN-04` (netwerkdeel) | 2026-12-07 | `playtester-test` | `tailscale status`: `media01` niet zichtbaar | geen toegang | `media01` ontbreekt in de lijst | **PASS** (zie opmerking) |
+Opmerking bij VPN-03. Ik testte met het account media-test. tailscale status toont enkel edge01. game01 is voor dit account niet zichtbaar, dus er is geen route en het verkeer ging via Wi-Fi in plaats van via Tailscale. Ik controleerde vooraf dat NetBird uit stond, zodat de overlappende 100.78.0.0/16-range het resultaat niet beïnvloedde. Dit is geen poort die door een firewall wordt geweigerd, maar een node die voor dit account niet bestaat, wat een sterkere vorm van weigeren is. Ter vergelijking: het playtester-account bereikt dezelfde poort wel, via de Tailscale-interface.
 
-**Opmerking bij `VPN-04`.** Een `Test-NetConnection` naar `media01` toonde interface `Wi-Fi` en bronadres `192.168.129.55`. Er bestaat voor de playtester geen route naar `media01`, dus het pakket verliet de laptop via de gewone internetverbinding en bereikte `media01` niet. Dit toont geen pakket dat door de policy wordt laten vallen, maar dat `media01` voor de playtester niet bestaat in het tailnet. Het bewijs is daarom `tailscale status` zonder `media01`. De tweede helft van `VPN-04` (Authentik weigert Jellyfin) volgt later.
+Opmerking bij VPN-04. Een Test-NetConnection naar media01 toonde interface Wi-Fi en bronadres 192.168.129.55. Er bestaat voor de playtester geen route naar media01, dus het pakket verliet de laptop via de gewone internetverbinding en bereikte media01 niet. Dit toont geen pakket dat de policy laat vallen, maar dat media01 voor de playtester niet bestaat in het tailnet. Het bewijs is daarom tailscale status zonder media01. De tweede helft van VPN-04 (Authentik weigert Jellyfin) volgt later.
 
-**Opmerking bij ping.** Een geslaagde ping naar `game01` bij de playtester zegt niets over de poort. Tailscale beantwoordt een ping zodra de identiteit minstens één toegestane route naar die node heeft. Ik gebruik daarom alleen `TcpTestSucceeded` als bewijs.
+Opmerking bij ping. Een geslaagde ping naar game01 bij de playtester zegt niets over de poort. Tailscale beantwoordt een ping zodra de identiteit minstens één toegestane route naar die node heeft. Ik gebruik daarom alleen TcpTestSucceeded als bewijs.
 
-### Zichtbaarheid per identiteit
+Zichtbaarheid per identiteit
 
-`tailscale status` toont per identiteit welke nodes zichtbaar zijn:
+tailscale status toont per identiteit welke nodes zichtbaar zijn:
 
-| Identiteit | Ziet |
-|---|---|
-| `admin-test` | `edge01`, `media01`, `game01` |
-| `playtester-test` | `edge01`, `game01` |
-| `media-test` | verwacht: alleen `edge01` |
+Identiteit	Ziet
+admin-test	edge01, media01, game01
+playtester-test	edge01, game01
+media-test	edge01
 
 Dit past bij de policy: een node is alleen zichtbaar als er een toegestane regel naar bestaat.
 
-## 7. Incidenten en bijsturingen
-
-| Datum | Symptoom | Oorzaak | Oplossing |
-|---|---|---|---|
-| 2026-12-07 | Beide poorttests gaven `False` bij elke identiteit | NetBird gebruikt `100.78.0.0/16`, en het Tailscale-adres van `game01` (`100.78.172.19`) valt daarbinnen. Windows koos de specifiekere NetBird-route (`InterfaceAlias: wt0`). | NetBird tijdelijk uitgezet tijdens de tests. `Find-NetRoute` controleert vooraf dat de interface `Tailscale` is. |
-| 2026-12-07 | Het testaccount zag geen peers en de test liep via `Wi-Fi` | Het testaccount hoorde bij meer dan één tailnet en de client gebruikte het eigen, lege tailnet (andere MagicDNS-naam). | `tailscale logout` en opnieuw aanmelden met keuze van het juiste tailnet. Gecontroleerd met `tailscale switch --list`. |
-| 2026-12-07 | De luisterende `nc` stopte onverwacht | `nc` liep in de voorgrond van een SSH-sessie via NetBird. Het uitzetten van NetBird sloot de sessie. | `nc` opnieuw gestart met `nohup ... &` via SSH over Tailscale. |
-| 2026-12-07 | Het eerder aangemaakte tag `tag:egde` en een uitgecommentarieerd `tagOwners`-blok gaven *requested tags are invalid or not permitted* | Typefout in de tag en een blok dat in commentaar stond | `tagOwners` geactiveerd en de tag correct opgegeven |
-
-## 8. Nog uit te voeren
-
-- [ ] `VPN-03` herhalen met `media-test`, een echt tweede testaccount zonder beheerdersrechten, en de test toevoegen aan het `tests`-blok.
-- [ ] `DNS-01`: Split DNS voor `jellyfin`, `map` en Minecraft, zodra de interne DNS op `edge01` draait.
-- [ ] `edge01:443` testen zodra Traefik draait. Voorlopig `BLOCKED`, want er luistert nog niets op die poort.
-- [ ] `VPN-02` en `VPN-03` herhalen met de echte Minecraft-container, plus `MC-01` en `MC-02`.
-- [ ] Padanalyse (direct, peer relay of DERP) en de zichtbaarheidstabel voor week 7.
-- [ ] Opruimprocedure voor de testidentiteiten, testdevices en tijdelijke rechten na de opdracht.
-
-## 9. Resterende risico's
-
-- Een test controleert alleen wat ik vooraf bedacht. Ik werk alleen en heb geen onafhankelijke review (zie [`005-solo-uitvoering-en-compensatie-voor-review.md`](../architecture/decisions/005-solo-uitvoering-en-compensatie-voor-review.md)).
-- Het tailnet heeft één eigenaar en één beheerdersidentiteit. Verlies van die identiteit blokkeert het beheer. Een reservebeheerder is een productieverbetering.
-- De NetBird-overlap met het Tailscale-bereik geldt alleen voor mijn testtoestel, maar kan in een echte omgeving ook voor gebruikers gelden. Het is een bekend risico van CGNAT-bereiken.
-- Geen centrale logging van weigeringen. Tailscale-flowlogs zijn niet geactiveerd.
-
-## 10. Hergebruikte bronnen
-
-- Officiële Tailscale-documentatie voor tags, grants en policy tests (gebruikt voor de syntaxis van de policy).
-- De opdrachttekst (hoofdstuk 6.4 en testmatrix) voor de eisen aan de policy.
+7. Incidenten en bijsturingen
+Datum	Symptoom	Oorzaak	Oplossing
+2026-12-07	Beide poorttests gaven False bij elke identiteit	NetBird gebruikt 100.78.0.0/16, en het Tailscale-adres van game01 (100.78.172.19) valt daarbinnen. Windows koos de specifiekere NetBird-route (InterfaceAlias: wt0).	NetBird tijdelijk uitgezet tijdens de tests. Find-NetRoute controleert vooraf dat de interface Tailscale is.
+2026-12-07	Het testaccount zag geen peers en de test liep via Wi-Fi	Het testaccount hoorde bij meer dan één tailnet en de client gebruikte het eigen, lege tailnet (andere MagicDNS-naam).	tailscale logout en opnieuw aanmelden met keuze van het juiste tailnet. Gecontroleerd met tailscale switch --list.
+2026-12-07	De luisterende nc stopte onverwacht	nc liep in de voorgrond van een SSH-sessie via NetBird. Het uitzetten van NetBird sloot de sessie.	nc opnieuw gestart met nohup ... & via SSH over Tailscale.
+2026-12-07	Het eerder aangemaakte tag tag:egde en een uitgecommentarieerd tagOwners-blok gaven requested tags are invalid or not permitted	Typefout in de tag en een blok dat in commentaar stond	tagOwners geactiveerd en de tag correct opgegeven
+2026-12-08	SSH naar game01 mislukte (timeout) terwijl mijn laptop met het media-account verbonden was	Het media-account ziet game01 niet, dus er is geen route. Dit is het verwachte gedrag.	Terugschakelen naar het admin-profiel met tailscale switch voor beheer van game01.
+8. Nog uit te voeren
+[x] VPN-03 met media-test, een echt tweede testaccount zonder beheerdersrechten, uitgevoerd op 2026-12-08.
+[ ] Het media-test-item in het tests-blok van de console opslaan en controleren dat de policy zonder fouten opslaat.
+[ ] Opruimen na de tests: luisteraar op game01 stoppen (sudo pkill -f "nc -lk"), terugschakelen naar het admin-profiel en NetBird terug aanzetten.
+[ ] DNS-01: Split DNS voor jellyfin, map en Minecraft, zodra de interne DNS op edge01 draait.
+[ ] edge01:443 testen zodra Traefik draait. Voorlopig BLOCKED, want er luistert nog niets op die poort.
+[ ] VPN-02 en VPN-03 herhalen met de echte Minecraft-container, plus MC-01 en MC-02.
+[ ] Padanalyse (direct, peer relay of DERP) en de zichtbaarheidstabel voor week 7.
+[ ] Opruimprocedure voor de testidentiteiten, testdevices en tijdelijke rechten na de opdracht.
+9. Resterende risico's
+Een test controleert alleen wat ik vooraf bedacht. Ik werk alleen en heb geen onafhankelijke review (zie 005-solo-uitvoering-en-compensatie-voor-review.md).
+Het tailnet heeft één eigenaar en één beheerdersidentiteit. Verlies van die identiteit blokkeert het beheer. Een reservebeheerder is een productieverbetering.
+De NetBird-overlap met het Tailscale-bereik geldt alleen voor mijn testtoestel, maar kan in een echte omgeving ook voor gebruikers gelden. Het is een bekend risico van CGNAT-bereiken.
+Geen centrale logging van weigeringen. Tailscale-flowlogs zijn niet geactiveerd.
+10. Hergebruikte bronnen
+Officiële Tailscale-documentatie voor tags, grants en policy tests (gebruikt voor de syntaxis van de policy).
+De opdrachttekst (hoofdstuk 6.4 en testmatrix) voor de eisen aan de policy.

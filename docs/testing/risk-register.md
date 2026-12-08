@@ -1,0 +1,14 @@
+# Risicoregister
+
+Dit register bevat de resterende risico's en verbetervoorstellen van mijn PixelPeak-lab. Ik werk alleen. Elk risico krijgt een ID, een beschrijving, de huidige situatie, een beoordeling en een voorstel. Ik vul dit register aan naarmate het project vordert.
+
+> Laatst bijgewerkt: 2026-12-08
+
+| ID | Risico | Huidige situatie | Kans | Impact | Maatregel of voorstel | Status |
+|---|---|---|---|---|---|---|
+| `R-01` | **Opstartvolgorde Docker versus `tailscaled` op `game01`.** De Minecraft-poort is gebonden aan het Tailscale-adres (`100.78.172.19`). Start Docker voordat `tailscaled` dat adres heeft, dan kan de binding mislukken en is Minecraft na een herstart niet extern bereikbaar. | Geen probleem waargenomen bij één herstart van de VM op 2026-12-08: de container kwam zelf terug en beide poortbindingen waren aanwezig. Ik stelde geen vaste opstartvolgorde in. | Laag tot middel (één proefrun, geen garantie) | Middel (Minecraft onbereikbaar tot handmatige herstart) | Voorstel: een systemd-drop-in zodat Docker na `tailscaled` start (`After=tailscaled.service`), of de herstarttest enkele keren herhalen. Bij een productieomgeving zou ik dit vastleggen en testen. | Open, geaccepteerd voor het lab |
+
+## Opmerkingen
+
+- Bewijs voor `R-01`: zie sectie 3 van [`acceptance-tests.md`](acceptance-tests.md) en notitie [`007`](../architecture/decisions/007-minecraft-server-configuratie.md).
+- Andere resterende risico's staan voorlopig in [`../access/tailscale-policy.md`](../access/tailscale-policy.md) (sectie 9). Ik breng ze hier samen zodra het dossier af is.

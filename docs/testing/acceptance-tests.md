@@ -65,11 +65,16 @@ Uitgevoerd op 2026-12-08 op `game01`, als bewijs voor de beperkingen uit de opdr
 | Containerstatus | `Up (healthy)`, image `itzg/minecraft-server:java21`, serverversie `1.21.11` |
 | Poortbinding (`ss -tlnp`) | alleen `10.20.27.203:25565` en `100.78.172.19:25565`, geen `0.0.0.0` |
 | Geheugen (`docker stats`) | 644 MiB van 2,5 GiB (lege server) |
-| Wereld | nieuw aangemaakt bij de eerste start; herstarttest volgt |
+| Wereld bij de eerste start | `No existing world data, creating new world` om 17:09; `Done (47.339s)` |
+| Herstart van de container (`docker compose restart`, 17:36) | Server stopte gecontroleerd (`Saving worlds`, `All dimensions are saved`). Bij de start geen `creating new world`; `Done (2.087s)` om 17:37. **Wereld behouden.** |
+| Herstart van de VM (`sudo reboot`) | `uptime -s`: 17:40:12. Container `StartedAt`: 16:40:44 UTC, dus 17:40:44 lokale tijd (32 s na het opstarten). Geen tweede `creating new world`; `Done (2.211s)` om 17:42. **Wereld behouden.** |
+| Poortbinding na de VM-herstart (`ss -tlnp`) | alleen `10.20.27.203:25565` en `100.78.172.19:25565`; de binding op het Tailscale-adres lukte (het risico uit [`007`](../architecture/decisions/007-minecraft-server-configuratie.md) deed zich niet voor) |
+| Docker bij het opstarten | `systemctl is-enabled docker`: `enabled`; container kwam zelf terug door `restart: unless-stopped` |
+
+Het bewijs voor het behoud van de wereld is indirect: in de volledige log staat één keer `creating new world` (de eerste start) en daarna alleen korte `Done`-tijden van ongeveer 2 seconden. De VM-herstart voerde ik één keer uit. Een andere opstartvolgorde van Docker en `tailscaled` kan het resultaat in theorie veranderen; ik neem dat op in het risicoregister.
 
 ## 4. Nog uit te voeren voor Minecraft
 
-- Herstarttest van de container en van de VM: de wereld blijft behouden en de binding op het Tailscale-adres lukt na een herstart.
 - RCON niet bereikbaar: poort 25575 geeft `False` vanaf `playtester-test` en lokaal.
 - `MC-01` en whitelistgedrag: wachten op een echt account of een afspraak met de docent.
 - Geheugen- en CPU-meting met een verbonden speler.

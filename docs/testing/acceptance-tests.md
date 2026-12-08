@@ -81,5 +81,5 @@ Het bewijs voor het behoud van de wereld is indirect: in de volledige log staat 
 
 ## 4. Nog uit te voeren voor Minecraft
 
-- `MC-01` en whitelistgedrag: wachten op een echt account of een afspraak met de docent.
+- `MC-01` en whitelistgedrag: Geen echt Minecraft-account op dit te verifiëren.
 - Geheugen- en CPU-meting met een verbonden speler.

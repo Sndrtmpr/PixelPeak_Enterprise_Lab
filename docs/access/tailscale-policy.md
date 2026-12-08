@@ -2,7 +2,7 @@
 
 Dit document beschrijft hoe ik Tailscale gebruik voor externe bereikbaarheid van het PixelPeak-lab, welke toegangsregels ik definieerde, waarom, en hoe ik ze testte. De testresultaten staan ook in de centrale testmatrix ([`docs/testing/acceptance-tests.md`](../testing/acceptance-tests.md)).
 
-> Laatst bijgewerkt: 2026-12-08 · Status: policy actief, `VPN-02`, `VPN-03` en `MGT-01` geslaagd, `edge01:443` wacht op Traefik
+> Laatst bijgewerkt: 2026-12-08 · Status: policy actief, `VPN-02`, `VPN-03` en `MGT-01` geslaagd (ook met de echte Minecraft-container), `edge01:443` wacht op Traefik
 
 ## 1. Uitgangspunten
 
@@ -111,13 +111,13 @@ Alle tests voerde ik uit vanaf mijn laptop, telkens met één actief Tailscale-p
 
 ### Opstelling
 
-Op `game01` draaide tijdelijk een luisterend proces op het Tailscale-adres, omdat de Minecraft-server er nog niet staat:
+Op 2026-12-07 draaide op `game01` tijdelijk een luisterend proces op het Tailscale-adres, omdat de Minecraft-server er toen nog niet stond:
 
 ```bash
 nohup nc -lk 100.78.172.19 25565 > /dev/null 2>&1 &
 ```
 
-Daardoor kan ik de poortuitkomst per identiteit vergelijken: dezelfde luisteraar, dezelfde poort, andere identiteit. Na de tests stopte ik de luisteraar met `sudo pkill -f "nc -lk"`.
+Daardoor kan ik de poortuitkomst per identiteit vergelijken: dezelfde luisteraar, dezelfde poort, andere identiteit. Op 2026-12-08 draaide de echte Minecraft-container (`itzg/minecraft-server:java21`, versie `1.21.11`, zie [`007-minecraft-server-configuratie.md`](../architecture/decisions/007-minecraft-server-configuratie.md)) op `game01`, met poort 25565 gebonden aan `10.20.27.203` en `100.78.172.19`. Daarmee herhaalde ik `VPN-02` en `VPN-03`, zodat de resultaten niet meer afhangen van de tijdelijke luisteraar.
 
 ### Resultaten
 
@@ -129,6 +129,8 @@ Daardoor kan ik de poortuitkomst per identiteit vergelijken: dezelfde luisteraar
 | `MGT-01` (via Tailscale) | 2026-12-07 | `admin-test` | `Test-NetConnection 100.78.172.19 -Port 22` | `True` | `TcpTestSucceeded : True` | **PASS** |
 | `VPN-03` | 2026-12-08 | `media-test` | `Test-NetConnection 100.78.172.19 -Port 25565` | `False` | `TcpTestSucceeded : False`, interface `Wi-Fi` (geen route, `game01` niet zichtbaar) | **PASS** |
 | `VPN-03` (extra) | 2026-12-08 | `media-test` | `ssh sander@100.78.172.19` | geen verbinding | `Connection timed out` | **PASS** |
+| `VPN-02` (herhaling) | 2026-12-08 | `playtester-test` | `Test-NetConnection 100.78.172.19 -Port 25565` met de echte Minecraft-container | `True` | `TcpTestSucceeded : True`, interface `Tailscale`, bronadres `100.76.161.100` | **PASS** |
+| `VPN-03` (herhaling) | 2026-12-08 | `media-test` | `Test-NetConnection 100.78.172.19 -Port 25565` met de echte Minecraft-container, NetBird uit | `False` | `TcpTestSucceeded : False`, interface `Wi-Fi`, `Find-NetRoute` geeft `Wi-Fi`; `tailscale status` toont enkel `edge01` | **PASS** |
 | `VPN-04` (netwerkdeel) | 2026-12-07 | `playtester-test` | `tailscale status`: `media01` niet zichtbaar | geen toegang | `media01` ontbreekt in de lijst | **PASS** (zie opmerking) |
 | `PRX-01` (netwerkdeel) | – | `media-test` | `Test-NetConnection 100.121.49.89 -Port 443` | `True` | – | **BLOCKED** (Traefik draait nog niet) |
 
@@ -158,16 +160,18 @@ Dit past bij de policy: een node is alleen zichtbaar als er een toegestane regel
 | 2026-12-07 | Het testaccount zag geen peers en de test liep via `Wi-Fi` | Het testaccount hoorde bij meer dan één tailnet en de client gebruikte het eigen, lege tailnet (andere MagicDNS-naam). | `tailscale logout` en opnieuw aanmelden met keuze van het juiste tailnet. Gecontroleerd met `tailscale switch --list`. |
 | 2026-12-07 | De luisterende `nc` stopte onverwacht | `nc` liep in de voorgrond van een SSH-sessie via NetBird. Het uitzetten van NetBird sloot de sessie. | `nc` opnieuw gestart met `nohup ... &` via SSH over Tailscale. |
 | 2026-12-07 | Het eerder aangemaakte tag `tag:egde` en een uitgecommentarieerd `tagOwners`-blok gaven *requested tags are invalid or not permitted* | Typefout in de tag en een blok dat in commentaar stond | `tagOwners` geactiveerd en de tag correct opgegeven |
+| 2026-12-08 | Eerste herhaling van `VPN-03` (17:27) toonde interface `wt0`, bronadres uit het NetBird-bereik | NetBird stond nog aan en `100.78.0.0/16` overlapt met het Tailscale-adres van `game01`, dus de test liep via NetBird in plaats van Tailscale | Die poging is ongeldig en telt niet mee. NetBird uitgezet (`netbird down`) en de test herhaald; `Find-NetRoute` toonde daarna `Wi-Fi` en `tailscale status` alleen `edge01`. |
 | 2026-12-08 | SSH naar `game01` mislukte (timeout) terwijl mijn laptop met het media-account verbonden was | Het media-account ziet `game01` niet, dus er is geen route. Dit is het verwachte gedrag. | Terugschakelen naar het admin-profiel met `tailscale switch` voor beheer van `game01`. |
 
 ## 8. Nog uit te voeren
 
 - [x] `VPN-03` met `media-test`, een echt tweede testaccount zonder beheerdersrechten, uitgevoerd op 2026-12-08.
 - [ ] Het `media-test`-item in het `tests`-blok van de console opslaan en controleren dat de policy zonder fouten opslaat.
-- [ ] Opruimen na de tests: luisteraar op `game01` stoppen (`sudo pkill -f "nc -lk"`), terugschakelen naar het admin-profiel en NetBird terug aanzetten.
+- [x] `VPN-02` en `VPN-03` herhaald met de echte Minecraft-container (2026-12-08).
+- [ ] Opruimen na de tests: bevestigen dat de tijdelijke `nc`-luisteraar op `game01` weg is (`ss -tln | grep 25565` toont enkel de Docker-binding), terugschakelen naar het admin-profiel en NetBird terug aanzetten.
 - [ ] `DNS-01`: Split DNS voor `jellyfin`, `map` en Minecraft, zodra de interne DNS op `edge01` draait.
 - [ ] `edge01:443` testen zodra Traefik draait. Voorlopig `BLOCKED`, want er luistert nog niets op die poort.
-- [ ] `VPN-02` en `VPN-03` herhalen met de echte Minecraft-container, plus `MC-01` en `MC-02`.
+- [ ] `MC-01` en `MC-02`: `MC-01` is `BLOCKED` tot ik een gelicentieerd account of een afspraak met de docent over een protocoltest heb. Voor `MC-02` test ik nog dat RCON niet bereikbaar is.
 - [ ] Padanalyse (direct, peer relay of DERP) en de zichtbaarheidstabel voor week 7.
 - [ ] Opruimprocedure voor de testidentiteiten, testdevices en tijdelijke rechten na de opdracht.
 

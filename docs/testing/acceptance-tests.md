@@ -1,0 +1,75 @@
+# Testmatrix - acceptatietests
+
+Dit is de centrale testmatrix van mijn PixelPeak-lab. Alle verplichte tests uit de opdracht staan erin, ook die ik nog niet uitvoerde. Ik werk alleen, dus ik voer elke test zelf uit. Ik gebruik drie testidentiteiten met aliassen (`admin-test`, `playtester-test`, `media-test`). De echte e-mailadressen staan niet in Git.
+
+> Laatst bijgewerkt: 2026-12-08
+
+**Statussen.** `PASS` en `FAIL` gebruik ik alleen voor tests die ik uitvoerde. `BLOCKED` betekent dat een voorwaarde ontbreekt (met reden). `OPEN` betekent dat ik de test nog niet uitvoerde omdat de dienst nog niet bestaat of de week nog niet gepland is. Een `OPEN`-test is geen geslaagde test.
+
+**Bewijs.** Per test noteer ik datum, uitvoerder, identiteit, actie, verwacht en werkelijk resultaat, en beknopt bewijs. Netwerktests vanaf mijn laptop controleer ik altijd met `Find-NetRoute` (interface `Tailscale` of niet) en met NetBird uit. Reden: het bereik `100.78.0.0/16` van NetBird overlapt met het Tailscale-adres van `game01` (zie [`../access/tailscale-policy.md`](../access/tailscale-policy.md), sectie 7).
+
+## 1. Overzicht
+
+| ID | Type | Status | Laatste uitvoering | Opmerking |
+|---|---|---|---|---|
+| `PVE-01` | resource | OPEN | - | Budget staat in [`resource-budget.md`](../architecture/resource-budget.md); echte meting volgt tijdens Jellyfin- en Minecrafttests. Eerste meting Minecraft: 644 MiB van 2,5 GiB bij een lege server. |
+| `SEC-01` | negatief | OPEN | - | Guest-zone nog niet getest |
+| `SEC-02` | negatief | OPEN | - | Volgt met Authentik en de adminapp |
+| `MGT-01` | positief | **PASS** | 2026-12-07 | Zie sectie 2 |
+| `VPN-01` | positief | OPEN | - | Wacht op Traefik, Authentik en Jellyfin |
+| `VPN-02` | positief | **PASS** | 2026-12-08 | Herhaald met de echte Minecraft-container |
+| `VPN-03` | negatief | **PASS** | 2026-12-08 | Herhaald met de echte Minecraft-container |
+| `VPN-04` | gelaagd | BLOCKED (deel PASS) | 2026-12-07 | Netwerkdeel en SSH-deel geslaagd; Authentik-deel wacht op Jellyfin en Authentik |
+| `DNS-01` | positief | OPEN | - | Interne DNS op `edge01` nog niet ingericht |
+| `PRX-01` | positief | BLOCKED | - | Traefik draait nog niet; `edge01:443` is nog dicht |
+| `PRX-02` | negatief | OPEN | - | Jellyfin staat er nog niet |
+| `PRX-03` | negatief | OPEN | - | Backends staan er nog niet |
+| `WEB-01` | positief | OPEN | - | Uitnodigingspagina nog niet gepubliceerd |
+| `WEB-02` | segmentatie | OPEN | - | Idem |
+| `JEL-01` | positief | OPEN | - | Jellyfin en Authentik nog niet geïnstalleerd |
+| `JEL-02` | negatief | OPEN | - | Idem |
+| `IAM-01` | MFA | OPEN | - | Authentik nog niet geïnstalleerd |
+| `IAM-02` | negatief | OPEN | - | Idem |
+| `IAM-03` | enrollment | OPEN | - | Idem |
+| `IAM-04` | negatief | OPEN | - | Idem |
+| `IAM-05` | least privilege | OPEN | - | Idem |
+| `IAM-06` | lifecycle | OPEN | - | Idem |
+| `MAP-01` | positief | OPEN | - | Wereldkaart nog niet gebouwd |
+| `MAP-02` | negatief | OPEN | - | Idem |
+| `MAP-03` | segmentatie | OPEN | - | Idem |
+| `FAIL-01` | uitval | OPEN | - | Volgt na Authentik, adminapp en kaart |
+| `MC-01` | positief | BLOCKED | - | Ik heb geen gelicentieerd Java Edition-account. Ik bespreek met de docent een tester of een protocoltest. |
+| `MC-02` | negatief | OPEN (deel PASS) | 2026-12-08 | Het deel "bereikt Minecraft niet via Tailscale" volgt uit `VPN-03`. De test dat RCON niet bereikbaar is, voer ik nog uit. |
+
+## 2. Uitgevoerde tests
+
+| ID | Datum | Uitvoerder | Identiteit en preconditie | Actie | Verwacht | Werkelijk | Status | Bewijs |
+|---|---|---|---|---|---|---|---|---|
+| `MGT-01` | 2026-12-07 | ik | `admin-test`, Tailscale-profiel actief, NetBird uit | `Test-NetConnection 100.78.172.19 -Port 22` (en SSH met sleutel naar de VM's) | Verbinding lukt | `TcpTestSucceeded : True` | **PASS** | Uitvoer `Test-NetConnection`, interface `Tailscale` |
+| `VPN-02` | 2026-12-07 | ik | `playtester-test`, tijdelijke `nc`-luisteraar op `game01` | `Test-NetConnection 100.78.172.19 -Port 25565` | `True` | `TcpTestSucceeded : True`, interface `Tailscale` | **PASS** | Uitvoer `Test-NetConnection` |
+| `VPN-02` (herhaling) | 2026-12-08 | ik | `playtester-test`, echte Minecraft-container (`1.21.11`, `healthy`) | `Test-NetConnection 100.78.172.19 -Port 25565` | `True` | `TcpTestSucceeded : True`, interface `Tailscale`, bronadres `100.76.161.100` | **PASS** | Uitvoer `Test-NetConnection` |
+| `VPN-03` | 2026-12-08 | ik | `media-test`, NetBird uit, `tailscale status` toont enkel `edge01` | `Test-NetConnection 100.78.172.19 -Port 25565` met luisteraar actief | `False` | `TcpTestSucceeded : False`, interface `Wi-Fi` (geen route, `game01` niet zichtbaar) | **PASS** | `tailscale status`, `Test-NetConnection`, `Find-NetRoute` |
+| `VPN-03` (herhaling) | 2026-12-08 | ik | `media-test`, NetBird uit, echte Minecraft-container | Idem | `False` | `TcpTestSucceeded : False`, interface `Wi-Fi`, `Find-NetRoute` geeft `Wi-Fi` | **PASS** | `tailscale status`, `Test-NetConnection`, `Find-NetRoute` |
+| `VPN-03` (ongeldige poging) | 2026-12-08 | ik | `media-test`, NetBird **aan** | Idem | `False` | `False`, maar interface `wt0` (NetBird) | **Telt niet mee** | Test liep niet via Tailscale; zie incident in de policy |
+| `VPN-04` (netwerkdeel) | 2026-12-07 | ik | `playtester-test` | `tailscale status` | `media01` niet zichtbaar | `media01` ontbreekt | **PASS** | `tailscale status` |
+| `VPN-04` (SSH-deel) | 2026-12-07 | ik | `playtester-test` | `Test-NetConnection 100.78.172.19 -Port 22` | `False` | `TcpTestSucceeded : False` | **PASS** | Uitvoer `Test-NetConnection` |
+
+**Opmerking bij `VPN-03`.** `game01` is voor `media-test` niet zichtbaar, dus er is geen route en het verkeer verlaat de laptop via Wi-Fi. Dat is een sterkere vorm van weigeren dan een firewall die een poort laat vallen. Het contrast met `VPN-02` (zelfde poort, zelfde server, interface `Tailscale`) bewijst dat de policy het verschil maakt.
+
+## 3. Aanvullende controles Minecraft (geen verplichte test-ID)
+
+Uitgevoerd op 2026-12-08 op `game01`, als bewijs voor de beperkingen uit de opdracht.
+
+| Controle | Resultaat |
+|---|---|
+| Containerstatus | `Up (healthy)`, image `itzg/minecraft-server:java21`, serverversie `1.21.11` |
+| Poortbinding (`ss -tlnp`) | alleen `10.20.27.203:25565` en `100.78.172.19:25565`, geen `0.0.0.0` |
+| Geheugen (`docker stats`) | 644 MiB van 2,5 GiB (lege server) |
+| Wereld | nieuw aangemaakt bij de eerste start; herstarttest volgt |
+
+## 4. Nog uit te voeren voor Minecraft
+
+- Herstarttest van de container en van de VM: de wereld blijft behouden en de binding op het Tailscale-adres lukt na een herstart.
+- RCON niet bereikbaar: poort 25575 geeft `False` vanaf `playtester-test` en lokaal.
+- `MC-01` en whitelistgedrag: wachten op een echt account of een afspraak met de docent.
+- Geheugen- en CPU-meting met een verbonden speler.

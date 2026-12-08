@@ -92,6 +92,8 @@ Het bewijs voor het behoud van de wereld is indirect: in de volledige log staat 
 
 `sudo ss -tulpn | grep ':53 '` toont poort 53 (UDP en TCP) uitsluitend op `10.20.27.201` en `100.121.49.89`, afkomstig van `docker-proxy`. Er luistert niets op `0.0.0.0`.
 
+Na een herstart van de VM (`sudo reboot`, 2026-12-08): `uptime -s` gaf 22:10:18 en de containers startten om 22:10:41 lokale tijd (`StartedAt` 21:10:41 UTC). Beide containers draaiden weer en poort 53 stond opnieuw alleen op `10.20.27.201` en `100.121.49.89`. Beide views antwoordden (`dig`). Het was één proefrun.
+
 ## 4. Nog uit te voeren voor Minecraft
 
 - `MC-01` en whitelistgedrag: wachten op een echt account of een afspraak met de docent.

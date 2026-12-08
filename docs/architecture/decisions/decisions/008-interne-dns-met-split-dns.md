@@ -56,6 +56,7 @@ Oplossing: ik verving `address=` door `host-record=` (naam, adres). Daarna geeft
 | Tailscale-view, `media-test` | zes namen correct opgelost |
 | Onbekende naam | `DNS-naam bestaat niet` (gewenst) |
 | Gewone DNS | `google.com` loste op; geen globale override |
+| Herstart van de VM (`sudo reboot`) | `uptime -s`: 22:10:18. Containers `StartedAt`: 21:10:41 UTC, dus 22:10:41 lokale tijd (23 s na het opstarten). Beide containers `Up`, poort 53 weer op `10.20.27.201` en `100.121.49.89`, beide views antwoorden. |
 
 Details staan in de [testmatrix](../../testing/acceptance-tests.md) (`DNS-01`).
 
@@ -64,6 +65,6 @@ Details staan in de [testmatrix](../../testing/acceptance-tests.md) (`DNS-01`).
 - **De namen verwijzen nu al naar `edge01`, maar Traefik draait nog niet.** Poort 443 op `edge01` blijft dicht tot Traefik er staat (`PRX-01`, `BLOCKED`).
 - **Toegang blijft apart.** `mc.pixelpeak.test` lost voor iedere tailnetgebruiker op naar `game01`, maar alleen de Minecraft-groep bereikt TCP/25565. De naam geeft dus geen toegang.
 - **Lokale clients.** Een client op het labnetwerk gebruikt deze DNS alleen als ik hem expliciet instel op `10.20.27.201`.
-- **Opstartvolgorde.** De DNS-poort is gebonden aan het Tailscale-adres. Als Docker start voordat `tailscaled` dat adres heeft, kan de binding mislukken. Dit valt onder risico `R-01` in het [risicoregister](../../testing/risk-register.md). Ik testte nog geen herstart van `edge01`.
+- **Opstartvolgorde.** De DNS-poort is gebonden aan het Tailscale-adres. Als Docker start voordat `tailscaled` dat adres heeft, kan de binding mislukken. Dit valt onder risico `R-01` in het [risicoregister](../../testing/risk-register.md). Ik testte één herstart van `edge01` en zag geen probleem. Ik stelde geen vaste opstartvolgorde in.
 - **TTL.** `host-record` geeft TTL 0 in mijn tests. Dat is handig tijdens het testen. In een productieomgeving zou ik een hogere waarde instellen.
 - **Geen DNSSEC en één DNS-server.** Uitval van `edge01` stopt de naamresolutie voor het domein. Dat is geaccepteerd voor het lab.

@@ -18,7 +18,7 @@ Ik draai de server met Docker Compose, met het image `itzg/minecraft-server`, `T
 | Vastgelegde versie | `VERSION` en `MC_IMAGE_TAG` uit `.env`, geen `latest` | Reproduceerbaar en getest met dezelfde client |
 | EULA expliciet aanvaard | `EULA: "TRUE"` in de Compose-file | De opdracht vraagt een expliciete, lokale aanvaarding |
 | Maximaal vijf spelers | `MAX_PLAYERS: 5` | Past bij de kleine lab-VM |
-| Maximaal 2 GB heap | `MEMORY: 2G` | Heap blijft onder het containerlimiet |
+| Maximaal 2 GB heap | `MEMORY: 2G` | Heap blijft onder de containerlimiet |
 | Containerlimiet 2,5 GB | `mem_limit: 2560m`, `memswap_limit: 2560m` | Geen swap bovenop het limiet |
 | Beperkte afstanden | `VIEW_DISTANCE: 8`, `SIMULATION_DISTANCE: 6` | Minder CPU en RAM per speler |
 | `online-mode` aan | `ONLINE_MODE: "TRUE"` | Spelers authenticeren met een echt Minecraft-account |

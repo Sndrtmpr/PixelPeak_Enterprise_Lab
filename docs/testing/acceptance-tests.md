@@ -39,7 +39,7 @@ Dit is de centrale testmatrix van mijn PixelPeak-lab. Alle verplichte tests uit 
 | `MAP-03` | segmentatie | OPEN | - | Idem |
 | `FAIL-01` | uitval | OPEN | - | Volgt na Authentik, adminapp en kaart |
 | `MC-01` | positief | BLOCKED | - | Ik heb geen gelicentieerd Java Edition-account. Ik bespreek met de docent een tester of een protocoltest. |
-| `MC-02` | negatief | OPEN (deel PASS) | 2026-12-08 | Het deel "bereikt Minecraft niet via Tailscale" volgt uit `VPN-03`. De test dat RCON niet bereikbaar is, voer ik nog uit. |
+| `MC-02` | negatief | **PASS** | 2026-12-08 | Niet-toegelaten identiteit (`media-test`) bereikt Minecraft niet (zie `VPN-03`) en RCON is op drie plaatsen niet bereikbaar |
 
 ## 2. Uitgevoerde tests
 
@@ -51,10 +51,16 @@ Dit is de centrale testmatrix van mijn PixelPeak-lab. Alle verplichte tests uit 
 | `VPN-03` | 2026-12-08 | ik | `media-test`, NetBird uit, `tailscale status` toont enkel `edge01` | `Test-NetConnection 100.78.172.19 -Port 25565` met luisteraar actief | `False` | `TcpTestSucceeded : False`, interface `Wi-Fi` (geen route, `game01` niet zichtbaar) | **PASS** | `tailscale status`, `Test-NetConnection`, `Find-NetRoute` |
 | `VPN-03` (herhaling) | 2026-12-08 | ik | `media-test`, NetBird uit, echte Minecraft-container | Idem | `False` | `TcpTestSucceeded : False`, interface `Wi-Fi`, `Find-NetRoute` geeft `Wi-Fi` | **PASS** | `tailscale status`, `Test-NetConnection`, `Find-NetRoute` |
 | `VPN-03` (ongeldige poging) | 2026-12-08 | ik | `media-test`, NetBird **aan** | Idem | `False` | `False`, maar interface `wt0` (NetBird) | **Telt niet mee** | Test liep niet via Tailscale; zie incident in de policy |
+| `MC-02` (deel 1: geen Minecraft via Tailscale) | 2026-12-08 | ik | `media-test`, NetBird uit | zie `VPN-03` (herhaling met de echte container) | `False` | `TcpTestSucceeded : False`, interface `Wi-Fi` | **PASS** | zie `VPN-03` |
+| `MC-02` (deel 2a: RCON vanaf playtester) | 2026-12-08 | ik | `playtester-test`, NetBird uit | `Test-NetConnection 100.78.172.19 -Port 25575` en ter controle `-Port 25565` | 25575 `False`, 25565 `True` | 25575 `TcpTestSucceeded : False`; 25565 `True`; beide interface `Tailscale`, bronadres `100.76.161.100` | **PASS** | Uitvoer `Test-NetConnection` |
+| `MC-02` (deel 2b: RCON op de host) | 2026-12-08 | ik | `admin-test`, SSH op `game01` | `sudo ss -tlnp \| grep -E "25575\|25565"` en `grep -E "enable-rcon\|rcon" /data/server.properties` in de container | alleen 25565; `enable-rcon=false` | alleen `10.20.27.203:25565` en `100.78.172.19:25565`; `enable-rcon=false` | **PASS** | Uitvoer `ss` en `server.properties` |
+| `MC-02` (deel 2c: RCON vanaf het labnetwerk) | 2026-12-08 | ik | `admin-test`, SSH op `edge01` | `bash -c '</dev/tcp/10.20.27.203/25575'` en ter controle `/25565` | 25575 gesloten, 25565 open | 25575 `Connection refused`; 25565 `open` | **PASS** | Uitvoer van `edge01` |
 | `VPN-04` (netwerkdeel) | 2026-12-07 | ik | `playtester-test` | `tailscale status` | `media01` niet zichtbaar | `media01` ontbreekt | **PASS** | `tailscale status` |
 | `VPN-04` (SSH-deel) | 2026-12-07 | ik | `playtester-test` | `Test-NetConnection 100.78.172.19 -Port 22` | `False` | `TcpTestSucceeded : False` | **PASS** | Uitvoer `Test-NetConnection` |
 
 **Opmerking bij `VPN-03`.** `game01` is voor `media-test` niet zichtbaar, dus er is geen route en het verkeer verlaat de laptop via Wi-Fi. Dat is een sterkere vorm van weigeren dan een firewall die een poort laat vallen. Het contrast met `VPN-02` (zelfde poort, zelfde server, interface `Tailscale`) bewijst dat de policy het verschil maakt.
+
+**Opmerking bij `MC-02`.** Vanaf mijn laptop (via Tailscale) liep de verbinding naar poort 25575 in een time-out, vanaf `edge01` (labnetwerk) kreeg ik `Connection refused`. Dat verschil is verwacht: op het labnetwerk bereikt het pakket de VM en weigert Docker het omdat er niets op die poort luistert, via Tailscale laat de policy het pakket niet toe en komt er geen antwoord. Voor RCON gelden dus twee lagen: de poort is niet gepubliceerd (`enable-rcon=false`) en de Tailscale-policy staat hem niet toe.
 
 ## 3. Aanvullende controles Minecraft (geen verplichte test-ID)
 
@@ -75,6 +81,5 @@ Het bewijs voor het behoud van de wereld is indirect: in de volledige log staat 
 
 ## 4. Nog uit te voeren voor Minecraft
 
-- RCON niet bereikbaar: poort 25575 geeft `False` vanaf `playtester-test` en lokaal.
 - `MC-01` en whitelistgedrag: wachten op een echt account of een afspraak met de docent.
 - Geheugen- en CPU-meting met een verbonden speler.

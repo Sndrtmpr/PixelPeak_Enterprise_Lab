@@ -1,0 +1,38 @@
+# Interne DNS op edge01 met Split DNS.
+# Twee dnsmasq-instanties met dezelfde image maar een andere configuratie en een ander
+# luisteradres. De view hangt dus af van het adres waarop de vraag binnenkomt:
+#   - vraag op het LAN-adres      -> antwoord met LAN-adressen
+#   - vraag op het Tailscale-adres -> antwoord met Tailscale-adressen
+# Zie docs/architecture/decisions/008-interne-dns-met-split-dns.md.
+#
+# Gebruik: docker compose up -d --build
+
+services:
+  dns-lan:
+    build: .
+    image: pixelpeak-dnsmasq:1
+    container_name: dns-lan
+    restart: unless-stopped
+    volumes:
+      - ./dnsmasq-lan.conf:/etc/dnsmasq.conf:ro
+    ports:
+      - "${EDGE01_LAN_IP:?zet EDGE01_LAN_IP in .env}:53:53/udp"
+      - "${EDGE01_LAN_IP:?zet EDGE01_LAN_IP in .env}:53:53/tcp"
+    mem_limit: 64m
+    security_opt:
+      - no-new-privileges:true
+
+  dns-ts:
+    image: pixelpeak-dnsmasq:1
+    container_name: dns-ts
+    restart: unless-stopped
+    depends_on:
+      - dns-lan
+    volumes:
+      - ./dnsmasq-ts.conf:/etc/dnsmasq.conf:ro
+    ports:
+      - "${EDGE01_TS_IP:?zet EDGE01_TS_IP in .env}:53:53/udp"
+      - "${EDGE01_TS_IP:?zet EDGE01_TS_IP in .env}:53:53/tcp"
+    mem_limit: 64m
+    security_opt:
+      - no-new-privileges:true

@@ -1,0 +1,106 @@
+# Authentik op media01: de identity provider (auth.pixelpeak.test).
+# Afgeleid van het officiële compose.yml van versie 2026.11.0.
+# De afwijkingen staan in docs/architecture/decisions/011-authentik-op-media01.md.
+#
+# Gebruik:
+#   cp .env.example .env
+#   (voeg PG_PASS en AUTHENTIK_SECRET_KEY toe, zie .env.example; .env komt NIET in Git)
+#   mkdir -p data custom-templates
+#   docker compose up -d
+
+services:
+  postgresql:
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: ${PG_DB:-authentik}
+      POSTGRES_PASSWORD: ${PG_PASS:?database password required}
+      POSTGRES_USER: ${PG_USER:-authentik}
+    healthcheck:
+      interval: 30s
+      retries: 5
+      start_period: 20s
+      test:
+        - CMD-SHELL
+        - pg_isready -d $${POSTGRES_DB} -U $${POSTGRES_USER}
+      timeout: 5s
+    image: docker.io/library/postgres:16-alpine
+    restart: unless-stopped
+    mem_limit: 512m
+    networks:
+      - db
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - database:/var/lib/postgresql/data
+
+  server:
+    command: server
+    depends_on:
+      postgresql:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      AUTHENTIK_POSTGRESQL__HOST: postgresql
+      AUTHENTIK_POSTGRESQL__NAME: ${PG_DB:-authentik}
+      AUTHENTIK_POSTGRESQL__PASSWORD: ${PG_PASS}
+      AUTHENTIK_POSTGRESQL__USER: ${PG_USER:-authentik}
+      AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY:?secret key required}
+    image: ${AUTHENTIK_IMAGE:-ghcr.io/goauthentik/server}:${AUTHENTIK_TAG:?zet AUTHENTIK_TAG in .env}
+    ports:
+      # Alleen HTTP op het LAN-adres: Traefik op edge01 doet de TLS.
+      # Poort 9443 en 0.0.0.0 worden niet gepubliceerd.
+      - "${MEDIA01_LAN_IP:?zet MEDIA01_LAN_IP in .env}:9000:9000"
+    restart: unless-stopped
+    shm_size: 512mb
+    mem_limit: 1g
+    cpus: 1.5
+    networks:
+      - app
+      - db
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./data:/data
+      - ./custom-templates:/templates
+
+  worker:
+    command: worker
+    depends_on:
+      postgresql:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      AUTHENTIK_POSTGRESQL__HOST: postgresql
+      AUTHENTIK_POSTGRESQL__NAME: ${PG_DB:-authentik}
+      AUTHENTIK_POSTGRESQL__PASSWORD: ${PG_PASS}
+      AUTHENTIK_POSTGRESQL__USER: ${PG_USER:-authentik}
+      AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY:?secret key required}
+    image: ${AUTHENTIK_IMAGE:-ghcr.io/goauthentik/server}:${AUTHENTIK_TAG:?zet AUTHENTIK_TAG in .env}
+    restart: unless-stopped
+    shm_size: 512mb
+    mem_limit: 768m
+    cpus: 1.0
+    networks:
+      - app
+      - db
+    security_opt:
+      - no-new-privileges:true
+    # Geen "user: root" en geen /var/run/docker.sock: ik beheer geen Docker-outposts.
+    # Geeft de worker "permission denied" op ./data, zie notitie 011.
+    volumes:
+      - ./data:/data
+      - ./custom-templates:/templates
+
+networks:
+  # Netwerk van de Authentik-componenten (server en worker); hier staat de gepubliceerde poort.
+  app:
+  # Netwerk van de database: alleen PostgreSQL, server en worker. Zonder toegang van buitenaf.
+  db:
+    internal: true
+
+volumes:
+  database:
+    driver: local

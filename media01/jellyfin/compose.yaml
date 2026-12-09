@@ -20,9 +20,11 @@ services:
       - "auth.pixelpeak.test:${EDGE01_LAN_IP:?zet EDGE01_LAN_IP in .env}"
     environment:
       - JELLYFIN_PublishedServerUrl=https://jellyfin.pixelpeak.test
+      - SSL_CERT_FILE=/certs/ca-bundle.crt
     volumes:
       - ./data/config:/config
       - ./data/cache:/cache
+      - ./certs/ca-bundle.crt:/certs/ca-bundle.crt:ro
       # Testmedia, alleen lezen. De map staat niet in Git (zie .gitignore).
       - ./media:/media:ro
     mem_limit: 1g

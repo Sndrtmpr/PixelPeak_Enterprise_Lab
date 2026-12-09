@@ -19,3 +19,5 @@ id_*
 **/redis/
 # lokale notities
 *.local.md
+edge01/traefik/certs/
+media01/jellyfin/certs/

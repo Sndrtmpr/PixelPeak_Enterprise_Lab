@@ -23,6 +23,7 @@ services:
       # Statische en dynamische configuratie zijn gescheiden en read-only gemount.
       - ./traefik.yml:/etc/traefik/traefik.yml:ro
       - ./dynamic:/etc/traefik/dynamic:ro
+      - ./certs:/certs:ro
       # Bewust GEEN /var/run/docker.sock: zie beslissing 009.
 
     mem_limit: 256m

@@ -1,0 +1,44 @@
+# Traefik op edge01: het enige normale toegangspunt voor de webdiensten.
+# Gebruik:
+#   cp .env.example .env   (en vul de waarden in; .env komt NIET in Git)
+#   docker compose up -d
+# Zie docs/architecture/decisions/009-traefik-als-reverse-proxy.md voor de motivatie.
+
+services:
+  traefik:
+    # Vaste image-tag, geen "latest"
+    image: traefik:v3.7.9
+    container_name: traefik
+    restart: unless-stopped
+
+    # Dezelfde poorten op het labadres en op het Tailscale-adres van edge01.
+    # Niet op 0.0.0.0. Het dashboard (8080) wordt niet gepubliceerd.
+    ports:
+      - "${EDGE01_LAN_IP:?zet EDGE01_LAN_IP in .env}:80:80"
+      - "${EDGE01_LAN_IP:?zet EDGE01_LAN_IP in .env}:443:443"
+      - "${EDGE01_TS_IP:?zet EDGE01_TS_IP in .env}:80:80"
+      - "${EDGE01_TS_IP:?zet EDGE01_TS_IP in .env}:443:443"
+
+    volumes:
+      # Statische en dynamische configuratie zijn gescheiden en read-only gemount.
+      - ./traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./dynamic:/etc/traefik/dynamic:ro
+      # Bewust GEEN /var/run/docker.sock: zie beslissing 009.
+
+    mem_limit: 256m
+    cpus: 0.5
+
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

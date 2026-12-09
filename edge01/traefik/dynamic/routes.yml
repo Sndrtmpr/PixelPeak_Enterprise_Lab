@@ -1,0 +1,78 @@
+# Traefik - DYNAMISCHE configuratie: routes en backends voor de PixelPeak-webdiensten.
+# Traefik leest deze map en past wijzigingen automatisch toe (watch: true).
+#
+# Let op: de backends bestaan nog niet allemaal. Een route naar een backend die niet draait
+# geeft 502/504 totdat de dienst er staat. De backendpoorten hieronder zijn mijn plan;
+# ik houd ze gelijk met de Compose-bestanden op media01 en game01.
+#
+#   media01 = 10.20.27.202    game01 = 10.20.27.203
+#
+# Beveiliging via Authentik (forward auth en OIDC) voeg ik toe bij de Authentik-stap.
+
+http:
+  middlewares:
+    # Centrale security headers. Ik laat bewust HSTS en een strikte CSP weg, omdat die
+    # Jellyfin of de zelfondertekende labocertificaten kunnen breken.
+    secure-headers:
+      headers:
+        contentTypeNosniff: true
+        referrerPolicy: "same-origin"
+        customFrameOptionsValue: "SAMEORIGIN"
+
+  routers:
+    jellyfin:
+      rule: "Host(`jellyfin.pixelpeak.test`)"
+      entryPoints: [websecure]
+      middlewares: [secure-headers]
+      service: jellyfin
+
+    auth:
+      rule: "Host(`auth.pixelpeak.test`)"
+      entryPoints: [websecure]
+      middlewares: [secure-headers]
+      service: auth
+
+    admin:
+      rule: "Host(`admin.pixelpeak.test`)"
+      entryPoints: [websecure]
+      middlewares: [secure-headers]
+      service: admin
+
+    # Publiek toegankelijk (geen login), maar de backend zelf blijft afgeschermd
+    join:
+      rule: "Host(`join.pixelpeak.test`)"
+      entryPoints: [websecure]
+      middlewares: [secure-headers]
+      service: join
+
+    map:
+      rule: "Host(`map.pixelpeak.test`)"
+      entryPoints: [websecure]
+      middlewares: [secure-headers]
+      service: map
+
+  services:
+    jellyfin:
+      loadBalancer:
+        servers:
+          - url: "http://10.20.27.202:8096"
+
+    auth:
+      loadBalancer:
+        servers:
+          - url: "http://10.20.27.202:9000"
+
+    admin:
+      loadBalancer:
+        servers:
+          - url: "http://10.20.27.202:8080"
+
+    join:
+      loadBalancer:
+        servers:
+          - url: "http://10.20.27.202:8081"
+
+    map:
+      loadBalancer:
+        servers:
+          - url: "http://10.20.27.203:8090"

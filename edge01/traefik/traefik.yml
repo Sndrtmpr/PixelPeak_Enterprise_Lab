@@ -1,0 +1,59 @@
+# Traefik - STATISCHE configuratie (entrypoints, providers, logging)
+# De routes en backends staan apart in dynamic/ (dynamische configuratie).
+
+global:
+  checkNewVersion: false
+  sendAnonymousUsage: false
+
+log:
+  level: INFO
+
+# Dashboard en API zijn uitgeschakeld: niet onbeveiligd bereikbaar (opdracht 6.5).
+# Als ik het dashboard later nodig heb, zet ik het achter forward auth en de IT-groep.
+api:
+  dashboard: false
+  insecure: false
+
+entryPoints:
+  # HTTP wordt altijd doorgestuurd naar HTTPS
+  web:
+    address: ":80"
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+
+  # HTTPS. Zonder eigen certificaat gebruikt Traefik zijn automatisch gegenereerde
+  # zelfondertekende standaardcertificaat (de browser toont dus een waarschuwing).
+  websecure:
+    address: ":443"
+    http:
+      tls: {}
+
+  # Alleen voor de healthcheck binnen de container. Niet gepubliceerd.
+  traefik:
+    address: ":8082"
+
+ping:
+  entryPoint: traefik
+
+providers:
+  # Alleen de file provider. De Docker provider is niet actief, zodat Traefik geen
+  # toegang tot de Docker-socket nodig heeft.
+  file:
+    directory: /etc/traefik/dynamic
+    watch: true
+
+# Accesslogging aan, zonder gevoelige gegevens onnodig te bewaren:
+# alle request-headers (cookies, Authorization) worden weggelaten, evenals het pad
+# (dat bij Jellyfin tokens kan bevatten) en de gebruikersnaam.
+accessLog:
+  format: json
+  fields:
+    defaultMode: keep
+    names:
+      RequestPath: drop
+      ClientUsername: drop
+    headers:
+      defaultMode: drop

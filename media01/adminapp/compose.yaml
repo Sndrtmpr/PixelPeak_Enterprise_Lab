@@ -1,0 +1,49 @@
+# Adminapp op media01: kleine header-inspectie-app voor admin.pixelpeak.test.
+# De app heeft zelf geen login en geen OIDC. Ze is alleen via Traefik bereikbaar en
+# vertrouwt identity-headers die Traefik na Authentik forward auth meestuurt.
+# Gebruik:
+#   cp .env.example .env
+#   sudo docker compose up -d
+# Zie docs/architecture/decisions/015-adminapp-met-forward-auth.md.
+
+services:
+  adminapp:
+    # Vaste tag, geen "latest". Controleer met "docker pull python:3.13-slim".
+    image: python:3.13-slim
+    container_name: adminapp
+    restart: unless-stopped
+    # Niet als root draaien
+    user: "1000:1000"
+    command: ["python", "/app/app.py"]
+    ports:
+      # Alleen op het LAN-adres: Traefik op edge01 bereikt de app hier.
+      # Niet op het Tailscale-adres en niet op 0.0.0.0.
+      - "${MEDIA01_LAN_IP:?zet MEDIA01_LAN_IP in .env}:8080:8080"
+    environment:
+      - APP_TITLE=PixelPeak admin
+      - APP_AUDIENCE=IT-beheerders
+      - APP_SENSITIVITY=Intern
+      - PYTHONDONTWRITEBYTECODE=1
+    volumes:
+      - ./app.py:/app/app.py:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 128m
+    cpus: 0.25
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - apps
+
+# Eigen netwerk voor de apps, gescheiden van Authentik (server en worker) en PostgreSQL.
+networks:
+  apps:

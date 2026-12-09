@@ -16,6 +16,8 @@ services:
       # Alleen op het LAN-adres: Traefik op edge01 bereikt Jellyfin hier.
       # Niet op het Tailscale-adres en niet op 0.0.0.0.
       - "${MEDIA01_LAN_IP:?zet MEDIA01_LAN_IP in .env}:8096:8096"
+    extra_hosts:
+      - "auth.pixelpeak.test:${EDGE01_LAN_IP:?zet EDGE01_LAN_IP in .env}"
     environment:
       - JELLYFIN_PublishedServerUrl=https://jellyfin.pixelpeak.test
     volumes:

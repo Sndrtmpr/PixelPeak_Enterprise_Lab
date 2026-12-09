@@ -1,0 +1,37 @@
+# Jellyfin op media01: de mediaserver achter Traefik (jellyfin.pixelpeak.test).
+# Gebruik:
+#   cp .env.example .env   (en vul de waarden in; .env komt NIET in Git)
+#   mkdir -p data/config data/cache media
+#   docker compose up -d
+# Zie docs/architecture/decisions/010-jellyfin-op-media01.md voor de motivatie.
+
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:${JELLYFIN_TAG:?zet JELLYFIN_TAG in .env}
+    container_name: jellyfin
+    # Niet als root draaien: dezelfde gebruiker als de eigenaar van ./data
+    user: "${JELLYFIN_UID:-1000}:${JELLYFIN_GID:-1000}"
+    restart: unless-stopped
+    ports:
+      # Alleen op het LAN-adres: Traefik op edge01 bereikt Jellyfin hier.
+      # Niet op het Tailscale-adres en niet op 0.0.0.0.
+      - "${MEDIA01_LAN_IP:?zet MEDIA01_LAN_IP in .env}:8096:8096"
+    environment:
+      - JELLYFIN_PublishedServerUrl=https://jellyfin.pixelpeak.test
+    volumes:
+      - ./data/config:/config
+      - ./data/cache:/cache
+      # Testmedia, alleen lezen. De map staat niet in Git (zie .gitignore).
+      - ./media:/media:ro
+    mem_limit: 1g
+    cpus: 1.5
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8096/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s

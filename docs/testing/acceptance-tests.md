@@ -2,7 +2,7 @@
 
 Dit is de centrale testmatrix van mijn PixelPeak-lab. Alle verplichte tests uit de opdracht staan erin, ook die ik nog niet uitvoerde. Ik werk alleen, dus ik voer elke test zelf uit. Ik gebruik drie testidentiteiten met aliassen (`admin-test`, `playtester-test`, `media-test`). De echte e-mailadressen staan niet in Git.
 
-> Laatst bijgewerkt: 2026-12-08
+> Laatst bijgewerkt: 2026-12-09
 
 **Statussen.** `PASS` en `FAIL` gebruik ik alleen voor tests die ik uitvoerde. `BLOCKED` betekent dat een voorwaarde ontbreekt (met reden). `OPEN` betekent dat ik de test nog niet uitvoerde omdat de dienst nog niet bestaat of de week nog niet gepland is. Een `OPEN`-test is geen geslaagde test.
 
@@ -21,7 +21,7 @@ Dit is de centrale testmatrix van mijn PixelPeak-lab. Alle verplichte tests uit 
 | `VPN-03` | negatief | **PASS** | 2026-12-08 | Herhaald met de echte Minecraft-container |
 | `VPN-04` | gelaagd | BLOCKED (deel PASS) | 2026-12-07 | Netwerkdeel en SSH-deel geslaagd; Authentik-deel wacht op Jellyfin en Authentik |
 | `DNS-01` | positief | **PASS** | 2026-12-08 | Split DNS via dnsmasq op `edge01`; getest met `playtester-test`, `media-test` en vanaf het labnetwerk. Zie notitie [`008`](../architecture/decisions/008-interne-dns-met-split-dns.md). |
-| `PRX-01` | positief | BLOCKED | - | Traefik draait nog niet; `edge01:443` is nog dicht |
+| `PRX-01` | positief | BLOCKED (deel PASS) | 2026-12-09 | Routering op beide adressen, redirect, 404, accesslog en herstart getest met de tijdelijke testbackend `whoami`. Routes naar de echte backends volgen. Zie sectie 3c en notitie [`009`](../architecture/decisions/009-traefik-als-reverse-proxy.md). |
 | `PRX-02` | negatief | OPEN | - | Jellyfin staat er nog niet |
 | `PRX-03` | negatief | OPEN | - | Backends staan er nog niet |
 | `WEB-01` | positief | OPEN | - | Uitnodigingspagina nog niet gepubliceerd |
@@ -62,6 +62,13 @@ Dit is de centrale testmatrix van mijn PixelPeak-lab. Alle verplichte tests uit 
 | `DNS-01` (geen globale override) | 2026-12-08 | ik | `playtester-test` en `media-test` | `Resolve-DnsName google.com -Type A` | lost normaal op | `google.com` loste op | **PASS** | Uitvoer `Resolve-DnsName` |
 | `VPN-04` (netwerkdeel) | 2026-12-07 | ik | `playtester-test` | `tailscale status` | `media01` niet zichtbaar | `media01` ontbreekt | **PASS** | `tailscale status` |
 | `VPN-04` (SSH-deel) | 2026-12-07 | ik | `playtester-test` | `Test-NetConnection 100.78.172.19 -Port 22` | `False` | `TcpTestSucceeded : False` | **PASS** | Uitvoer `Test-NetConnection` |
+| `PRX-01` (deel 1: routering op beide adressen) | 2026-12-08 | ik | `admin-test`, SSH op `edge01`; Traefik en `whoami` draaien | `curl -k -H "Host: whoami.pixelpeak.test" https://10.20.27.201/` en idem met `https://100.121.49.89/` | `whoami`-uitvoer via beide adressen | beide gaven de `whoami`-uitvoer met `Host: whoami.pixelpeak.test` | **PASS** | curl-uitvoer, accesslog (`RouterName` `whoami-test@file`) |
+| `PRX-01` (deel 2: onbekende host) | 2026-12-08 | ik | idem | `curl -kI -H "Host: onbekend.pixelpeak.test" https://10.20.27.201/` | `404` | `HTTP/2 404` | **PASS** | curl-uitvoer |
+| `PRX-01` (deel 3: HTTP naar HTTPS) | 2026-12-08 | ik | idem | `curl -I http://10.20.27.201/` | redirect naar HTTPS | `308 Permanent Redirect`, `Location: https://10.20.27.201/` | **PASS** | curl-uitvoer |
+| `PRX-01` (deel 4: vanaf een client via Tailscale) | 2026-12-09 | ik | `playtester-test`; `tailscale status` toont `edge01` en `game01`; NetBird uit | `curl.exe -k --resolve whoami.pixelpeak.test:443:100.121.49.89 https://whoami.pixelpeak.test/` | `whoami`-uitvoer met het adres van mijn laptop | `X-Real-Ip: 100.76.161.100`; accesslog `ClientAddr` `100.76.161.100` | **PASS** | curl-uitvoer, accesslog |
+| `PRX-01` (deel 5: accesslog) | 2026-12-08 | ik | `admin-test`, SSH op `edge01` | `sudo docker compose logs traefik --tail 20` | JSON, zonder pad, headers en gebruikersnaam; met router- en servicenaam | `RequestPath`, `ClientUsername` en headers ontbreken; `RouterName` en `ServiceName` staan erin | **PASS** | logregels |
+| `PRX-01` (deel 6: herstart van de VM) | 2026-12-09 | ik | `admin-test`, SSH op `edge01` | `sudo reboot`, daarna `uptime -s`, `docker compose ps`, `ss -tlnp` | Traefik terug met beide bindingen | `uptime -s` 10:12:08; `traefik` `Up 2 minutes (healthy)`; poort 80 en 443 op `10.20.27.201` en `100.121.49.89`. `whoami` stond op `Exited (2)` omdat zijn restart-policy `no` is; na `docker compose --profile test up -d` antwoordde hij weer. | **PASS** (voor Traefik) | `uptime -s`, `docker compose ps`, `ss`, `docker inspect` |
+| `PRX-01` (dashboard dicht) | 2026-12-09 | ik | `admin-test`, SSH op `edge01` | `sudo ss -tlnp \| grep -E ':8080\|:8082'` en `curl -kI https://10.20.27.201/dashboard/` | niets luistert op 8080 en 8082; geen dashboard | `ss` gaf geen uitvoer; `/dashboard/` gaf `HTTP/2 404` (zwak bewijs op zichzelf, want voor dat host bestaat geen router). `dashboard: false` staat in `traefik.yml`. | **PASS** | uitvoer `ss`, curl-uitvoer |
 
 **Opmerking bij `VPN-03`.** `game01` is voor `media-test` niet zichtbaar, dus er is geen route en het verkeer verlaat de laptop via Wi-Fi. Dat is een sterkere vorm van weigeren dan een firewall die een poort laat vallen. Het contrast met `VPN-02` (zelfde poort, zelfde server, interface `Tailscale`) bewijst dat de policy het verschil maakt.
 
@@ -93,6 +100,14 @@ Het bewijs voor het behoud van de wereld is indirect: in de volledige log staat 
 `sudo ss -tulpn | grep ':53 '` toont poort 53 (UDP en TCP) uitsluitend op `10.20.27.201` en `100.121.49.89`, afkomstig van `docker-proxy`. Er luistert niets op `0.0.0.0`.
 
 Na een herstart van de VM (`sudo reboot`, 2026-12-08): `uptime -s` gaf 22:10:18 en de containers startten om 22:10:41 lokale tijd (`StartedAt` 21:10:41 UTC). Beide containers draaiden weer en poort 53 stond opnieuw alleen op `10.20.27.201` en `100.121.49.89`. Beide views antwoordden (`dig`). Het was één proefrun.
+
+## 3c. Opmerkingen bij de Traefik-tests (2026-12-08 en 2026-12-09)
+
+- **Bronadres.** Een request van mijn laptop (profiel `playtester-test`) kwam in de accesslog en in `X-Real-Ip` aan met het Tailscale-adres van mijn laptop (`100.76.161.100`). Traefik ziet dus het echte bronadres, ook al publiceert Docker de poort via `docker-proxy`. Voor requests die ik op `edge01` zelf uitvoerde, is het bronadres het adres van `edge01` zelf.
+- **Accesslog.** Er stonden vier logregels voor vijf requests. De HTTP-redirect van het `web`-entrypoint staat er niet in. Ik ging dat niet verder na.
+- **Tijdzone.** De logs staan in UTC, mijn lokale tijd is een uur later.
+- **Testbackend.** `whoami` heeft bewust restart-policy `no`, want het is een tijdelijke testcontainer. Na de herstart gaf Traefik daarom `502 Bad Gateway`: de router werd gevonden, maar de backend draaide niet. Voor de echte backends zet ik `restart: unless-stopped`.
+- **Waarschuwing bij het opstarten.** Traefik meldt dat het sommige gecodeerde tekens in het pad kan weigeren. Ik wijzig niets, maar ik let erop bij Jellyfin.
 
 ## 4. Nog uit te voeren voor Minecraft
 

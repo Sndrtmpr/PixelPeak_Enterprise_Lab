@@ -12,7 +12,7 @@ Dit is de centrale testmatrix van mijn PixelPeak-lab. Alle verplichte tests uit 
 
 | ID | Type | Status | Laatste uitvoering | Opmerking |
 |---|---|---|---|---|
-| `PVE-01` | resource | OPEN | - | Budget staat in [`resource-budget.md`](../architecture/resource-budget.md); echte meting volgt tijdens Jellyfin- en Minecrafttests. Eerste meting Minecraft: 644 MiB van 2,5 GiB bij een lege server. |
+| `PVE-01` | resource | OPEN | - | Budget staat in [`resource-budget.md`](../architecture/resource-budget.md); echte meting volgt tijdens Jellyfin- en Minecrafttests. Eerste meting Minecraft: 644 MiB van 2,5 GiB bij een lege server. Eerste meting Jellyfin: 299,4 MiB van 1 GiB en 0,94 % CPU tijdens het afspelen van één testbestand (2026-12-09). |
 | `SEC-01` | negatief | OPEN | - | Guest-zone nog niet getest |
 | `SEC-02` | negatief | OPEN | - | Volgt met Authentik en de adminapp |
 | `MGT-01` | positief | **PASS** | 2026-12-07 | Zie sectie 2 |
@@ -21,7 +21,7 @@ Dit is de centrale testmatrix van mijn PixelPeak-lab. Alle verplichte tests uit 
 | `VPN-03` | negatief | **PASS** | 2026-12-08 | Herhaald met de echte Minecraft-container |
 | `VPN-04` | gelaagd | BLOCKED (deel PASS) | 2026-12-07 | Netwerkdeel en SSH-deel geslaagd; Authentik-deel wacht op Jellyfin en Authentik |
 | `DNS-01` | positief | **PASS** | 2026-12-08 | Split DNS via dnsmasq op `edge01`; getest met `playtester-test`, `media-test` en vanaf het labnetwerk. Zie notitie [`008`](../architecture/decisions/008-interne-dns-met-split-dns.md). |
-| `PRX-01` | positief | BLOCKED (deel PASS) | 2026-12-09 | Routering op beide adressen, redirect, 404, accesslog en herstart getest met de tijdelijke testbackend `whoami`. Routes naar de echte backends volgen. Zie sectie 3c en notitie [`009`](../architecture/decisions/009-traefik-als-reverse-proxy.md). |
+| `PRX-01` | positief | BLOCKED (deel PASS) | 2026-12-09 | Routering op beide adressen, redirect, 404, accesslog en herstart getest met de tijdelijke testbackend `whoami`. De route naar de echte backend Jellyfin werkt; de routes naar Authentik, de adminapp, de uitnodigingspagina en de kaart volgen. Zie sectie 3c en 3d en notitie [`009`](../architecture/decisions/009-traefik-als-reverse-proxy.md). |
 | `PRX-02` | negatief | OPEN | - | Jellyfin staat er nog niet |
 | `PRX-03` | negatief | OPEN | - | Backends staan er nog niet |
 | `WEB-01` | positief | OPEN | - | Uitnodigingspagina nog niet gepubliceerd |
@@ -69,6 +69,7 @@ Dit is de centrale testmatrix van mijn PixelPeak-lab. Alle verplichte tests uit 
 | `PRX-01` (deel 5: accesslog) | 2026-12-08 | ik | `admin-test`, SSH op `edge01` | `sudo docker compose logs traefik --tail 20` | JSON, zonder pad, headers en gebruikersnaam; met router- en servicenaam | `RequestPath`, `ClientUsername` en headers ontbreken; `RouterName` en `ServiceName` staan erin | **PASS** | logregels |
 | `PRX-01` (deel 6: herstart van de VM) | 2026-12-09 | ik | `admin-test`, SSH op `edge01` | `sudo reboot`, daarna `uptime -s`, `docker compose ps`, `ss -tlnp` | Traefik terug met beide bindingen | `uptime -s` 10:12:08; `traefik` `Up 2 minutes (healthy)`; poort 80 en 443 op `10.20.27.201` en `100.121.49.89`. `whoami` stond op `Exited (2)` omdat zijn restart-policy `no` is; na `docker compose --profile test up -d` antwoordde hij weer. | **PASS** (voor Traefik) | `uptime -s`, `docker compose ps`, `ss`, `docker inspect` |
 | `PRX-01` (dashboard dicht) | 2026-12-09 | ik | `admin-test`, SSH op `edge01` | `sudo ss -tlnp \| grep -E ':8080\|:8082'` en `curl -kI https://10.20.27.201/dashboard/` | niets luistert op 8080 en 8082; geen dashboard | `ss` gaf geen uitvoer; `/dashboard/` gaf `HTTP/2 404` (zwak bewijs op zichzelf, want voor dat host bestaat geen router). `dashboard: false` staat in `traefik.yml`. | **PASS** | uitvoer `ss`, curl-uitvoer |
+| `PRX-01` (deel 7: route naar Jellyfin) | 2026-12-09 | ik | `admin-test`, Tailscale-profiel actief, Jellyfin `healthy` op `media01`, `jellyfin.pixelpeak.test` lost op naar `100.121.49.89` | Browser naar `https://jellyfin.pixelpeak.test`, setupwizard doorlopen, inloggen en het testbestand afspelen | Jellyfin bereikbaar via Traefik; afspelen zonder transcoding | De Jellyfin-pagina laadde (met certificaatwaarschuwing), inloggen en afspelen lukten; afspeelinformatie toonde afspeelmethode **Direct afspelen** | **PASS** | Schermweergave van de afspeelinformatie; `GET /System/Info/Public` toont `LocalAddress` `https://jellyfin.pixelpeak.test` |
 
 **Opmerking bij `VPN-03`.** `game01` is voor `media-test` niet zichtbaar, dus er is geen route en het verkeer verlaat de laptop via Wi-Fi. Dat is een sterkere vorm van weigeren dan een firewall die een poort laat vallen. Het contrast met `VPN-02` (zelfde poort, zelfde server, interface `Tailscale`) bewijst dat de policy het verschil maakt.
 
@@ -108,6 +109,16 @@ Na een herstart van de VM (`sudo reboot`, 2026-12-08): `uptime -s` gaf 22:10:18 
 - **Tijdzone.** De logs staan in UTC, mijn lokale tijd is een uur later.
 - **Testbackend.** `whoami` heeft bewust restart-policy `no`, want het is een tijdelijke testcontainer. Na de herstart gaf Traefik daarom `502 Bad Gateway`: de router werd gevonden, maar de backend draaide niet. Voor de echte backends zet ik `restart: unless-stopped`.
 - **Waarschuwing bij het opstarten.** Traefik meldt dat het sommige gecodeerde tekens in het pad kan weigeren. Ik wijzig niets, maar ik let erop bij Jellyfin.
+
+## 3d. Opmerkingen bij Jellyfin op `media01` (2026-12-09)
+
+- **Rechtstreekse controles op `media01`.** De container was na ongeveer een minuut `healthy`. `ss -tlnp` toonde poort 8096 alleen op `10.20.27.202`. `docker exec jellyfin id` gaf `uid=1000 gid=1000`, dus niet root. Schrijven in `/media` gaf `Read-only file system`.
+- **Backend vanaf `edge01`.** `curl http://10.20.27.202:8096/health` gaf `Healthy`, dus Traefik kan de backend bereiken.
+- **Versie.** `GET /System/Info/Public` gaf `Version` `10.11.11`. Het image met tag `10.11` had digest `sha256:aefb67e6a7ff1debdd154a78a7bbb780fd0c873d8639210a7f6a2016ad2b35db`.
+- **Setupwizard.** Voor de wizard was afgerond, antwoordde de server met `StartupWizardCompleted: false`. De wizard was in die tijd bereikbaar voor het labnetwerk. Ik doorliep hem direct na de uitrol. De isolatie van de backend (`PRX-03`) volgt nog.
+- **Herstart van `media01`.** `sudo reboot`, `uptime -s` gaf 13:11:31. Daarna stond `jellyfin` op `Up 45 seconds (healthy)` en was de container niet opnieuw aangemaakt. Poort 8096 stond alleen op `10.20.27.202` en `/health` gaf `Healthy`. Het was één proefrun.
+- **Meting (`PVE-01`).** `docker stats --no-stream jellyfin` gaf 0,94 % CPU en 299,4 MiB van 1 GiB (29,24 %), met 20 processen en geen `ffmpeg`-proces (`docker top jellyfin | grep -c ffmpeg` gaf `0`). Het testbestand speelde op dat moment af (ik hoorde de testtoon). Dit is een meting met één lichte stream zonder transcoding en geen belastingstest.
+- **Nog open voor Jellyfin:** de instelling van Traefik als bekende proxy, en `PRX-02`, `VPN-01`, `JEL-01` en `JEL-02` zodra Authentik er staat.
 
 ## 4. Nog uit te voeren voor Minecraft
 

@@ -28,8 +28,8 @@ Dit is de centrale testmatrix van mijn PixelPeak-lab. Alle verplichte tests uit 
 | `WEB-02` | segmentatie | OPEN | - | Idem |
 | `JEL-01` | positief | PASS | 2026-12-09 | `pp-test-media` logt in via Authentik (SSO-plugin 4.0.0.4) |
 | `JEL-02` | negatief | PASS | 2026-12-09 | `pp-test-invited` (alleen `pp-pending-players`) krijgt `Toestemming geweigerd` |
-| `IAM-01` | MFA | OPEN | - | Authentik nog niet geïnstalleerd |
-| `IAM-02` | negatief | OPEN | - | Idem |
+| `IAM-01` | MFA | **PASS** | 2026-12-09 | Adminapp via forward auth: alleen `pp-it-admins`, TOTP als step-up. Zie sectie 2 en 3h. |
+| `IAM-02` | negatief | **PASS** | 2026-12-09 | Zelf meegestuurde identiteitsheaders geven geen toegang tot de adminapp (`302` naar Authentik). Zie sectie 2 en 3h. |
 | `IAM-03` | enrollment | PASS | 2026-12-09 | Uitnodiging via `PixelPeak enrollment`, gebruiker alleen in `pp-pending-players` |
 | `IAM-04` | negatief | PASS | 2026-12-09 | Hergebruikte, ontbrekende en verlopen uitnodiging geweigerd (zie 3e) |
 | `IAM-05` | least privilege | OPEN (deel PASS) | 2026-12-09 | Jellyfin-deel geslaagd; adminapp en kaart volgen |
@@ -37,7 +37,7 @@ Dit is de centrale testmatrix van mijn PixelPeak-lab. Alle verplichte tests uit 
 | `MAP-01` | positief | OPEN | - | Wereldkaart nog niet gebouwd |
 | `MAP-02` | negatief | OPEN | - | Idem |
 | `MAP-03` | segmentatie | OPEN | - | Idem |
-| `FAIL-01` | uitval | OPEN | - | Volgt na Authentik, adminapp en kaart |
+| `FAIL-01` | uitval | OPEN (deel PASS) | 2026-12-09 | Adminapp gaat dicht als Authentik stopt (`502` en `500`, geen app-inhoud). De kaart en de overige onderdelen volgen. Zie sectie 3h. |
 | `MC-01` | positief | BLOCKED | - | Ik heb geen gelicentieerd Java Edition-account. Ik bespreek met de docent een tester of een protocoltest. |
 | `MC-02` | negatief | **PASS** | 2026-12-08 | Niet-toegelaten identiteit (`media-test`) bereikt Minecraft niet (zie `VPN-03`) en RCON is op drie plaatsen niet bereikbaar |
 
@@ -78,6 +78,9 @@ Dit is de centrale testmatrix van mijn PixelPeak-lab. Alle verplichte tests uit 
 | `JEL-01` | 2026-12-09 | ik | `pp-test-media` (in `pp-media-users`), vers privévenster, lab-CA vertrouwd door Jellyfin | `https://jellyfin.pixelpeak.test/sso/OID/start/authentik`, inloggen bij Authentik | Terug in Jellyfin, ingelogd | Ingelogd als `pp-test-media` | **PASS** | Resultaat in browser, geen tokens in het bewijs |
 | `JEL-02` | 2026-12-09 | ik | `pp-test-invited` (alleen `pp-pending-players`), vers privévenster | Zelfde start-URL, inloggen bij Authentik | Geen toegang tot Jellyfin | Authentik: `Toestemming geweigerd`, geen sessie in Jellyfin | **PASS** | Melding |
 | `IAM-05` (deel 1: Jellyfin) | 2026-12-09 | ik | `pp-test-invited` | Zie `JEL-02` | Pending-gebruiker bereikt Jellyfin niet | Geweigerd door de applicatiebinding in Authentik | **PASS** | Melding |
+| `IAM-01` | 2026-12-09 | ik | `pp-test-it` (in `pp-it-admins`, TOTP-apparaat) en `pp-test-media`, elk in een vers privévenster; adminapp op `media01`, route `admin.pixelpeak.test` met forward auth | `https://admin.pixelpeak.test` openen, inloggen, TOTP-code invullen; daarna hetzelfde met `pp-test-media` | `pp-test-it` komt na wachtwoord en TOTP bij de adminapp en de app toont gebruikersnaam en groep. `pp-test-media` komt er niet in. | Zoals verwacht: `pp-test-it` kreeg de adminapp na de TOTP-vraag, `pp-test-media` werd door Authentik geweigerd. | **PASS** | Screenshot adminapp (zonder code, QR of seed) en screenshot van de weigering |
+| `IAM-02` | 2026-12-09 | ik | Laptop, zonder sessie | `curl.exe` naar `https://admin.pixelpeak.test/` met zelf meegestuurde `X-authentik-username` (`akadmin`) en `X-authentik-groups` (`pp-it-admins`) | Geen toegang: een redirect naar Authentik, geen app-inhoud. | Status `302` met een `Location` naar `auth.pixelpeak.test/application/o/authorize/`. Geen app-inhoud. | **PASS** | Statuscode en de eerste regel van de `Location` (de rest van het antwoord, met state en cookie, bewaar ik niet) |
+| `FAIL-01` (adminapp) | 2026-12-09 | ik | `pp-test-it` ingelogd in een venster; Authentik-server gestopt (`docker compose stop server` op `media01`) | De adminapp herladen in het ingelogde venster; `admin.pixelpeak.test` openen in een nieuw venster; Authentik weer starten | De route gaat dicht: geen app-inhoud. Na het herstarten werkt het inloggen weer. | Ingelogd venster: `Bad Gateway`. Nieuw venster: `HTTP 500`. Beide zonder app-inhoud. Na het starten kon ik weer inloggen. | **PASS** (deel) | Screenshot van de foutpagina |
 
 **Opmerking bij `VPN-03`.** `game01` is voor `media-test` niet zichtbaar, dus er is geen route en het verkeer verlaat de laptop via Wi-Fi. Dat is een sterkere vorm van weigeren dan een firewall die een poort laat vallen. Het contrast met `VPN-02` (zelfde poort, zelfde server, interface `Tailscale`) bewijst dat de policy het verschil maakt.
 
@@ -146,6 +149,21 @@ Na een herstart van de VM (`sudo reboot`, 2026-12-08): `uptime -s` gaf 22:10:18 
 - **Rechten van `pp-test-media` in Jellyfin.** Na het inloggen zag hij alleen de bibliotheek `Films` en in het menu geen sectie `Beheer`. Hij is dus geen beheerder en heeft alleen toegang tot de media.
 - **Rechten van `pp-test-it` in Jellyfin.** `pp-test-it` zit in `pp-it-admins`. Na inloggen via SSO zag hij in het menu wel de sectie `Beheer`. De rolmapping (`AdminRoles`) werkt dus bij een eerste login met plugin 4.0.0.4 op Jellyfin 10.11.11. Er bestaat een bekend probleem op 10.11 waarbij rechten niet blijvend worden opgeslagen (zie [`014`](../architecture/decisions/014-jellyfin-sso-met-authentik.md)). Na een tweede login was `Beheer` er nog. Na een herstart van Jellyfin stond `Deze gebruiker mag de server beheren` nog aan (gecontroleerd met het lokale beheerdersaccount, vóór een nieuwe SSO-login), en `Beheer` was er ook na de volgende SSO-login. De rechten staan dus in de database en overleven een herstart.
 - **Geen account voor een geweigerde gebruiker.** In Jellyfin (`Dashboard`, `Gebruikers`) staat geen account `pp-test-invited`. Authentik weigerde hem voordat hij Jellyfin bereikte, dus de plugin maakte niets aan. Dit versterkt `JEL-02` en `IAM-05`.
+
+## 3g. TOTP voor `pp-test-it` (2026-12-09)
+
+- Ik registreerde een TOTP-apparaat voor `pp-test-it` via de gebruikersinstellingen van Authentik (MFA-apparaten). De QR-code, de seed en eventuele herstelcodes bewaarde ik niet.
+- Bij een nieuwe login vroeg Authentik na het wachtwoord om een TOTP-code. Een verkeerde code werd geweigerd, de juiste code gaf toegang.
+- Dit is alleen de voorbereiding op `IAM-01`. De opdracht vraagt dat de adminapp de IT-groep en TOTP als step-up vereist. Dat test ik zodra de adminapp met forward auth draait.
+
+## 3h. Opmerkingen bij de adminapp met forward auth (2026-12-09)
+
+- **Opzet.** Traefik stuurt elk verzoek naar `admin.pixelpeak.test` eerst langs de ingebouwde outpost van Authentik. Eerst verwijdert een middleware alle `X-authentik-*`-headers die een client zelf meestuurt, daarna komt de forward auth. Zie notitie [`015`](../architecture/decisions/015-adminapp-met-forward-auth.md).
+- **Incident: "Not Found".** Na het uitrollen toonde `admin.pixelpeak.test` een Authentik-pagina met `Not Found`. De applicatie `PixelPeak admin` bestond in Authentik nog niet (alleen de provider), dus kende de outpost de hostnaam niet. Ik maakte de applicatie aan, bond `pp-it-admins` eraan en koppelde ze aan de ingebouwde outpost. Een testverzoek naar het forward-auth-pad van de outpost gaf daarna `302` in plaats van `404`.
+- **`IAM-02`.** De test bewijst dat een zelf meegestuurde identiteit zonder sessie geen toegang geeft. Ik testte nog niet dat de app een header van een niet-ingelogde client nooit te zien krijgt via een directe verbinding op poort 8080 (zie risico `R-06`).
+- **`FAIL-01`.** Een al ingelogde sessie bleef niet werken zonder Authentik, want Traefik vraagt Authentik bij elk verzoek opnieuw. Dat is gewenst voor deze app.
+- **Nog open voor `FAIL-01`.** De kaart (`game01`) en het inloggen op Jellyfin als Authentik uit staat.
+- **Bewijs bewaren zonder geheimen.** In het antwoord van de redirect staan een `state`-waarde en een cookie. Die neem ik niet op in Git, screenshots of het dossier.
 
 ## 4. Nog uit te voeren voor Minecraft
 

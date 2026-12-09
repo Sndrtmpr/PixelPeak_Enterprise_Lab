@@ -26,13 +26,13 @@ Dit is de centrale testmatrix van mijn PixelPeak-lab. Alle verplichte tests uit 
 | `PRX-03` | negatief | OPEN | - | Backends staan er nog niet |
 | `WEB-01` | positief | OPEN | - | Uitnodigingspagina nog niet gepubliceerd |
 | `WEB-02` | segmentatie | OPEN | - | Idem |
-| `JEL-01` | positief | OPEN | - | Jellyfin en Authentik nog niet geïnstalleerd |
-| `JEL-02` | negatief | OPEN | - | Idem |
+| `JEL-01` | positief | PASS | 2026-12-09 | `pp-test-media` logt in via Authentik (SSO-plugin 4.0.0.4) |
+| `JEL-02` | negatief | PASS | 2026-12-09 | `pp-test-invited` (alleen `pp-pending-players`) krijgt `Toestemming geweigerd` |
 | `IAM-01` | MFA | OPEN | - | Authentik nog niet geïnstalleerd |
 | `IAM-02` | negatief | OPEN | - | Idem |
 | `IAM-03` | enrollment | PASS | 2026-12-09 | Uitnodiging via `PixelPeak enrollment`, gebruiker alleen in `pp-pending-players` |
 | `IAM-04` | negatief | PASS | 2026-12-09 | Hergebruikte, ontbrekende en verlopen uitnodiging geweigerd (zie 3e) |
-| `IAM-05` | least privilege | OPEN | - | Idem |
+| `IAM-05` | least privilege | OPEN (deel PASS) | 2026-12-09 | Jellyfin-deel geslaagd; adminapp en kaart volgen |
 | `IAM-06` | lifecycle | OPEN | - | Idem |
 | `MAP-01` | positief | OPEN | - | Wereldkaart nog niet gebouwd |
 | `MAP-02` | negatief | OPEN | - | Idem |
@@ -75,6 +75,9 @@ Dit is de centrale testmatrix van mijn PixelPeak-lab. Alle verplichte tests uit 
 | `IAM-04` (a) | 2026-12-09 | ik | Verbruikte uitnodiging `invite-test-1`, vers privévenster | Dezelfde link opnieuw openen | Geweigerd | `Aanvraag is geweigerd` | **PASS** | Melding |
 | `IAM-04` (b) | 2026-12-09 | ik | Geen sessie | Flow openen zonder `?itoken=` | Geweigerd | `Aanvraag is geweigerd` | **PASS** | Melding |
 | `IAM-04` (c) | 2026-12-09 | ik | `invite-test-4`, vervaldatum in het verleden, enige privévenster | Link openen | Geweigerd | `Aanvraag is geweigerd` | **PASS** | Melding |
+| `JEL-01` | 2026-12-09 | ik | `pp-test-media` (in `pp-media-users`), vers privévenster, lab-CA vertrouwd door Jellyfin | `https://jellyfin.pixelpeak.test/sso/OID/start/authentik`, inloggen bij Authentik | Terug in Jellyfin, ingelogd | Ingelogd als `pp-test-media` | **PASS** | Resultaat in browser, geen tokens in het bewijs |
+| `JEL-02` | 2026-12-09 | ik | `pp-test-invited` (alleen `pp-pending-players`), vers privévenster | Zelfde start-URL, inloggen bij Authentik | Geen toegang tot Jellyfin | Authentik: `Toestemming geweigerd`, geen sessie in Jellyfin | **PASS** | Melding |
+| `IAM-05` (deel 1: Jellyfin) | 2026-12-09 | ik | `pp-test-invited` | Zie `JEL-02` | Pending-gebruiker bereikt Jellyfin niet | Geweigerd door de applicatiebinding in Authentik | **PASS** | Melding |
 
 **Opmerking bij `VPN-03`.** `game01` is voor `media-test` niet zichtbaar, dus er is geen route en het verkeer verlaat de laptop via Wi-Fi. Dat is een sterkere vorm van weigeren dan een firewall die een poort laat vallen. Het contrast met `VPN-02` (zelfde poort, zelfde server, interface `Tailscale`) bewijst dat de policy het verschil maakt.
 
@@ -123,7 +126,7 @@ Na een herstart van de VM (`sudo reboot`, 2026-12-08): `uptime -s` gaf 22:10:18 
 - **Setupwizard.** Voor de wizard was afgerond, antwoordde de server met `StartupWizardCompleted: false`. De wizard was in die tijd bereikbaar voor het labnetwerk. Ik doorliep hem direct na de uitrol. De isolatie van de backend (`PRX-03`) volgt nog.
 - **Herstart van `media01`.** `sudo reboot`, `uptime -s` gaf 13:11:31. Daarna stond `jellyfin` op `Up 45 seconds (healthy)` en was de container niet opnieuw aangemaakt. Poort 8096 stond alleen op `10.20.27.202` en `/health` gaf `Healthy`. Het was één proefrun.
 - **Meting (`PVE-01`).** `docker stats --no-stream jellyfin` gaf 0,94 % CPU en 299,4 MiB van 1 GiB (29,24 %), met 20 processen en geen `ffmpeg`-proces (`docker top jellyfin | grep -c ffmpeg` gaf `0`). Het testbestand speelde op dat moment af (ik hoorde de testtoon). Dit is een meting met één lichte stream zonder transcoding en geen belastingstest.
-- **Nog open voor Jellyfin:** de instelling van Traefik als bekende proxy, en `PRX-02`, `VPN-01`, `JEL-01` en `JEL-02` zodra Authentik er staat.
+- **Nog open voor Jellyfin:** `PRX-02` (backend-isolatie) en `VPN-01`. De bekende proxy (`10.20.27.201`), `JEL-01` en `JEL-02` staan in sectie 3f.
 
 ## 3e. Opmerkingen bij de enrollment (2026-12-09)
 
@@ -132,6 +135,17 @@ Na een herstart van de VM (`sudo reboot`, 2026-12-08): `uptime -s` gaf 22:10:18 
 - **Wachtwoordmelding.** Mijn eerste poging gaf `ongeldig wachtwoord` en het formulier toonde maar één wachtwoordveld. Na het sluiten van alle privévensters en opnieuw openen van de link kreeg ik het volledige formulier en lukte het. De oorzaak heb ik niet kunnen vaststellen. Er hangt geen validatiebeleid aan de stage.
 - **Verlopen uitnodiging (`IAM-04` c).** Mijn eerste proeven met een korte vervaldatum gaven toch een registratieformulier. Eén uitnodiging stond per ongeluk op 11-12 in plaats van 9-12, en later kreeg ik nog een formulier terwijl andere privévensters openstonden. Met één vers venster en een vervaldatum ruim in het verleden (`invite-test-4`) kreeg ik wel `Aanvraag is geweigerd`. De link van `invite-test-3` had ik niet meer, dus die meting kon ik niet herhalen. Ik beschouw `IAM-04` als geslaagd, maar de eerdere afwijkende metingen blijven hier staan. Ik heb geen extra beleid gemaakt.
 - **Nog open.** `IAM-05` (een pending-gebruiker bereikt niets), `IAM-01`, `IAM-02` en `IAM-06`.
+
+## 3f. Opmerkingen bij Jellyfin-SSO en de lab-CA (2026-12-09)
+
+- **Plugin.** Ik installeerde `SSO Authentication` versie 4.0.0.4 uit de 9p4-repository (catalogus van Jellyfin). Ik vroeg de docent welke versie goedgekeurd is en wacht op antwoord. Jellyfin draait op 10.11.11.
+- **Authentik.** Applicatie `Jellyfin` met een OAuth2/OpenID-provider (confidential, impliciete toestemming, strikte redirect-URI voor `/sso/OID/redirect/authentik`). Alleen `pp-media-users` en `pp-it-admins` zijn aan de applicatie gebonden. De discovery bevat de claim `groups`.
+- **Plugin-instellingen.** Provider `authentik`, endpoint op de issuer-URL, role claim `groups`, rollen `pp-media-users` en `pp-it-admins`, schema `https`, geen extra scopes. Traefik (`10.20.27.201`) staat als bekende proxy.
+- **Fout 1: `Provider does not exist`.** `SSO-Auth.xml` toonde `Enabled` en `EnableAuthorization` op `false` en lege `AdminRoles`: het formulier had die waarden niet bewaard. Na opnieuw aanvinken en opslaan stonden ze op `true`.
+- **Fout 2: certificaat.** Daarna faalde de discovery met `RemoteCertificateNameMismatch` en `RemoteCertificateChainErrors`. Traefik gebruikte `TRAEFIK DEFAULT CERT`, zonder naam voor `auth.pixelpeak.test`. `curl` in de container gaf `SSL certificate problem: self-signed certificate`, `curl -k` gaf `200`. Oplossing: een eigen CA en servercertificaat (zie [`013`](../architecture/decisions/013-lab-ca-en-certificaten.md)). Daarna gaf `curl` zonder `-k` `200` en lukte `JEL-01`.
+- **Rechten van `pp-test-media` in Jellyfin.** Na het inloggen zag hij alleen de bibliotheek `Films` en in het menu geen sectie `Beheer`. Hij is dus geen beheerder en heeft alleen toegang tot de media.
+- **Rechten van `pp-test-it` in Jellyfin.** `pp-test-it` zit in `pp-it-admins`. Na inloggen via SSO zag hij in het menu wel de sectie `Beheer`. De rolmapping (`AdminRoles`) werkt dus bij een eerste login met plugin 4.0.0.4 op Jellyfin 10.11.11. Er bestaat een bekend probleem op 10.11 waarbij rechten niet blijvend worden opgeslagen (zie [`014`](../architecture/decisions/014-jellyfin-sso-met-authentik.md)). Na een tweede login was `Beheer` er nog. Na een herstart van Jellyfin stond `Deze gebruiker mag de server beheren` nog aan (gecontroleerd met het lokale beheerdersaccount, vóór een nieuwe SSO-login), en `Beheer` was er ook na de volgende SSO-login. De rechten staan dus in de database en overleven een herstart.
+- **Geen account voor een geweigerde gebruiker.** In Jellyfin (`Dashboard`, `Gebruikers`) staat geen account `pp-test-invited`. Authentik weigerde hem voordat hij Jellyfin bereikte, dus de plugin maakte niets aan. Dit versterkt `JEL-02` en `IAM-05`.
 
 ## 4. Nog uit te voeren voor Minecraft
 

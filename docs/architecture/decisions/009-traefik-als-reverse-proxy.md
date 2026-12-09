@@ -44,7 +44,7 @@ De backendpoorten zijn mijn plan. Ik houd ze gelijk met de Compose-bestanden op 
 |---|---|---|
 | Entrypoints | één container met poort 80 en 443, gepubliceerd op `10.20.27.201` én `100.121.49.89` | Zo zijn de routes op het labadres en het Tailscale-adres identiek, en niet gebonden aan `0.0.0.0` |
 | HTTP | altijd doorsturen naar HTTPS | Eén veilige ingang per dienst |
-| TLS | het automatisch gegenereerde zelfondertekende standaardcertificaat van Traefik | Voor `.test` bestaat geen publieke CA. De browser toont een waarschuwing. Een eigen CA met certificaten per hostname is een verbetering. |
+| TLS | het automatisch gegenereerde zelfondertekende standaardcertificaat van Traefik | Voor `.test` bestaat geen publieke CA. De browser toont een waarschuwing. Dit is later vervangen door een eigen lab-CA, zie [`013`](013-lab-ca-en-certificaten.md). |
 | Provider | alleen de `file`-provider | Geen koppeling met de Docker-socket nodig |
 | Dashboard en API | uitgeschakeld (`dashboard: false`, `insecure: false`) | Niet onbeveiligd bereikbaar |
 | Accesslog | JSON, alle headers weggelaten, pad en gebruikersnaam weggelaten | Geen cookies, `Authorization`-headers of Jellyfin-tokens in logs. `RouterName` en `ServiceName` blijven staan voor het onderzoeken van routes. |
@@ -78,7 +78,7 @@ De backendpoorten zijn mijn plan. Ik houd ze gelijk met de Compose-bestanden op 
 - **Routes zonder backend.** Een route naar een dienst die nog niet draait geeft 502 of 504. Dat is een verwachte tussenstand en geen fout. Dat zag ik ook na de herstart van `edge01`: de testbackend `whoami` heeft restart-policy `no` en draaide niet meer, dus Traefik gaf 502. Voor de echte backends gebruik ik `restart: unless-stopped`.
 - **Bronadres.** Traefik logt het echte Tailscale-adres van de client, ook via `docker-proxy`. De accesslog toont de HTTP-redirect van het `web`-entrypoint niet.
 - **Waarschuwing over gecodeerde tekens.** Traefik v3 meldt bij het opstarten dat het sommige gecodeerde tekens in het pad kan weigeren. Ik wijzig niets, maar ik let erop bij Jellyfin.
-- **Certificaatwaarschuwing.** Met het zelfondertekende standaardcertificaat toont de browser een waarschuwing. Voor tests gebruik ik `curl -k`. Een eigen CA is een mogelijke verbetering.
+- **Certificaatwaarschuwing.** Met het zelfondertekende standaardcertificaat toont de browser een waarschuwing. Voor tests gebruikte ik eerst `curl -k`. Daarna maakte ik een eigen lab-CA, zie [`013`](013-lab-ca-en-certificaten.md).
 - **Backendisolatie.** Dat Traefik de backends bereikt, maar eindgebruikers niet rechtstreeks, regel ik op `media01` en `game01` met de gepubliceerde poorten en `DOCKER-USER`-regels (zie [`006`](006-docker-installeren-via-officiele-repository.md)). Dat werk ik uit bij de backendisolatie (`PRX-02`, `PRX-03`).
 - **Authentik.** Forward auth, OIDC en de groepscontroles voeg ik toe bij de Authentik-stap. Tot dan is alleen `join.pixelpeak.test` bedoeld als publieke route.
 - **Tests:** `PRX-01` (routering), `VPN-01` en `PRX-03` (dashboard en backends niet breed bereikbaar).

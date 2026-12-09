@@ -14,7 +14,7 @@ Dit is de centrale testmatrix van mijn PixelPeak-lab. Alle verplichte tests uit 
 |---|---|---|---|---|
 | `PVE-01` | resource | OPEN | - | Budget staat in [`resource-budget.md`](../architecture/resource-budget.md); echte meting volgt tijdens Jellyfin- en Minecrafttests. Eerste meting Minecraft: 644 MiB van 2,5 GiB bij een lege server. Eerste meting Jellyfin: 299,4 MiB van 1 GiB en 0,94 % CPU tijdens het afspelen van één testbestand (2026-12-09). |
 | `SEC-01` | negatief | OPEN | - | Guest-zone nog niet getest |
-| `SEC-02` | negatief | OPEN | - | Volgt met Authentik en de adminapp |
+| `SEC-02` | negatief | OPEN (deel PASS) | 2026-12-09 | Authentik-beheer is voor een gebruiker uit `pp-media-users` niet bereikbaar. De adminapp en de test met een playtester volgen. |
 | `MGT-01` | positief | **PASS** | 2026-12-07 | Zie sectie 2 |
 | `VPN-01` | positief | OPEN | - | Wacht op Traefik, Authentik en Jellyfin |
 | `VPN-02` | positief | **PASS** | 2026-12-08 | Herhaald met de echte Minecraft-container |
@@ -30,8 +30,8 @@ Dit is de centrale testmatrix van mijn PixelPeak-lab. Alle verplichte tests uit 
 | `JEL-02` | negatief | OPEN | - | Idem |
 | `IAM-01` | MFA | OPEN | - | Authentik nog niet geïnstalleerd |
 | `IAM-02` | negatief | OPEN | - | Idem |
-| `IAM-03` | enrollment | OPEN | - | Idem |
-| `IAM-04` | negatief | OPEN | - | Idem |
+| `IAM-03` | enrollment | PASS | 2026-12-09 | Uitnodiging via `PixelPeak enrollment`, gebruiker alleen in `pp-pending-players` |
+| `IAM-04` | negatief | PASS | 2026-12-09 | Hergebruikte, ontbrekende en verlopen uitnodiging geweigerd (zie 3e) |
 | `IAM-05` | least privilege | OPEN | - | Idem |
 | `IAM-06` | lifecycle | OPEN | - | Idem |
 | `MAP-01` | positief | OPEN | - | Wereldkaart nog niet gebouwd |
@@ -70,6 +70,11 @@ Dit is de centrale testmatrix van mijn PixelPeak-lab. Alle verplichte tests uit 
 | `PRX-01` (deel 6: herstart van de VM) | 2026-12-09 | ik | `admin-test`, SSH op `edge01` | `sudo reboot`, daarna `uptime -s`, `docker compose ps`, `ss -tlnp` | Traefik terug met beide bindingen | `uptime -s` 10:12:08; `traefik` `Up 2 minutes (healthy)`; poort 80 en 443 op `10.20.27.201` en `100.121.49.89`. `whoami` stond op `Exited (2)` omdat zijn restart-policy `no` is; na `docker compose --profile test up -d` antwoordde hij weer. | **PASS** (voor Traefik) | `uptime -s`, `docker compose ps`, `ss`, `docker inspect` |
 | `PRX-01` (dashboard dicht) | 2026-12-09 | ik | `admin-test`, SSH op `edge01` | `sudo ss -tlnp \| grep -E ':8080\|:8082'` en `curl -kI https://10.20.27.201/dashboard/` | niets luistert op 8080 en 8082; geen dashboard | `ss` gaf geen uitvoer; `/dashboard/` gaf `HTTP/2 404` (zwak bewijs op zichzelf, want voor dat host bestaat geen router). `dashboard: false` staat in `traefik.yml`. | **PASS** | uitvoer `ss`, curl-uitvoer |
 | `PRX-01` (deel 7: route naar Jellyfin) | 2026-12-09 | ik | `admin-test`, Tailscale-profiel actief, Jellyfin `healthy` op `media01`, `jellyfin.pixelpeak.test` lost op naar `100.121.49.89` | Browser naar `https://jellyfin.pixelpeak.test`, setupwizard doorlopen, inloggen en het testbestand afspelen | Jellyfin bereikbaar via Traefik; afspelen zonder transcoding | De Jellyfin-pagina laadde (met certificaatwaarschuwing), inloggen en afspelen lukten; afspeelinformatie toonde afspeelmethode **Direct afspelen** | **PASS** | Schermweergave van de afspeelinformatie; `GET /System/Info/Public` toont `LocalAddress` `https://jellyfin.pixelpeak.test` |
+| `SEC-02` (deel 1: Authentik-beheer) | 2026-12-09 | ik | `admin-test` voor de aanmaak; testgebruiker `pp-test-media` (alleen lid van `pp-media-users`) in een privévenster | inloggen op `https://auth.pixelpeak.test` en daarna `https://auth.pixelpeak.test/if/admin/` openen | geen toegang tot de beheeromgeving | doorgestuurd naar `https://auth.pixelpeak.test/if/user/library`; de beheeromgeving opende niet | **PASS** | adresbalk na de redirect; de aanmaak van de gebruiker staat in de Authentik-events |
+| `IAM-03` | 2026-12-09 | ik | `pp-test-invited` (nieuw), uitnodiging `invite-test-1` (eenmalig, vervaldatum 1 uur), vers privévenster | Link openen, registreren (gebruikersnaam, wachtwoord, naam, e-mail) | Registratie lukt. Gebruiker zit alleen in `pp-pending-players`, type Intern. Uitnodiging verdwijnt. | Registratie gelukt. Alleen `pp-pending-players`, type Intern, uitnodiging verdwenen uit de lijst. | **PASS** | Gebruikersdetail, tabblad Groepen, lijst Uitnodigingen (zonder link of token) |
+| `IAM-04` (a) | 2026-12-09 | ik | Verbruikte uitnodiging `invite-test-1`, vers privévenster | Dezelfde link opnieuw openen | Geweigerd | `Aanvraag is geweigerd` | **PASS** | Melding |
+| `IAM-04` (b) | 2026-12-09 | ik | Geen sessie | Flow openen zonder `?itoken=` | Geweigerd | `Aanvraag is geweigerd` | **PASS** | Melding |
+| `IAM-04` (c) | 2026-12-09 | ik | `invite-test-4`, vervaldatum in het verleden, enige privévenster | Link openen | Geweigerd | `Aanvraag is geweigerd` | **PASS** | Melding |
 
 **Opmerking bij `VPN-03`.** `game01` is voor `media-test` niet zichtbaar, dus er is geen route en het verkeer verlaat de laptop via Wi-Fi. Dat is een sterkere vorm van weigeren dan een firewall die een poort laat vallen. Het contrast met `VPN-02` (zelfde poort, zelfde server, interface `Tailscale`) bewijst dat de policy het verschil maakt.
 
@@ -119,6 +124,14 @@ Na een herstart van de VM (`sudo reboot`, 2026-12-08): `uptime -s` gaf 22:10:18 
 - **Herstart van `media01`.** `sudo reboot`, `uptime -s` gaf 13:11:31. Daarna stond `jellyfin` op `Up 45 seconds (healthy)` en was de container niet opnieuw aangemaakt. Poort 8096 stond alleen op `10.20.27.202` en `/health` gaf `Healthy`. Het was één proefrun.
 - **Meting (`PVE-01`).** `docker stats --no-stream jellyfin` gaf 0,94 % CPU en 299,4 MiB van 1 GiB (29,24 %), met 20 processen en geen `ffmpeg`-proces (`docker top jellyfin | grep -c ffmpeg` gaf `0`). Het testbestand speelde op dat moment af (ik hoorde de testtoon). Dit is een meting met één lichte stream zonder transcoding en geen belastingstest.
 - **Nog open voor Jellyfin:** de instelling van Traefik als bekende proxy, en `PRX-02`, `VPN-01`, `JEL-01` en `JEL-02` zodra Authentik er staat.
+
+## 3e. Opmerkingen bij de enrollment (2026-12-09)
+
+- **Flow.** Ik maakte de flow `PixelPeak enrollment` (slug `enrollment-with-invitation`) met de wizard van Authentik. Stappen: `invitation-stage` (5), prompt gegevens voor inloggen (10), prompt naam en e-mail (15), User Write (20), User Login (100). In User Write staat `Create users group` op `pp-pending-players` en het gebruikerstype op Intern. In de uitnodigingsstage staat `Continue flow without invitation` uit.
+- **Bestaande sessie.** Een ingelogde gebruiker (`pp-test-media`) kreeg `Flow is niet van toepassing op de huidige gebruiker`. Een bestaande, ingelogde gebruiker kan zich dus niet nogmaals via een uitnodiging registreren. Voor een zuivere test gebruik ik een vers privévenster, want alle privévensters van één browser delen de sessie.
+- **Wachtwoordmelding.** Mijn eerste poging gaf `ongeldig wachtwoord` en het formulier toonde maar één wachtwoordveld. Na het sluiten van alle privévensters en opnieuw openen van de link kreeg ik het volledige formulier en lukte het. De oorzaak heb ik niet kunnen vaststellen. Er hangt geen validatiebeleid aan de stage.
+- **Verlopen uitnodiging (`IAM-04` c).** Mijn eerste proeven met een korte vervaldatum gaven toch een registratieformulier. Eén uitnodiging stond per ongeluk op 11-12 in plaats van 9-12, en later kreeg ik nog een formulier terwijl andere privévensters openstonden. Met één vers venster en een vervaldatum ruim in het verleden (`invite-test-4`) kreeg ik wel `Aanvraag is geweigerd`. De link van `invite-test-3` had ik niet meer, dus die meting kon ik niet herhalen. Ik beschouw `IAM-04` als geslaagd, maar de eerdere afwijkende metingen blijven hier staan. Ik heb geen extra beleid gemaakt.
+- **Nog open.** `IAM-05` (een pending-gebruiker bereikt niets), `IAM-01`, `IAM-02` en `IAM-06`.
 
 ## 4. Nog uit te voeren voor Minecraft
 

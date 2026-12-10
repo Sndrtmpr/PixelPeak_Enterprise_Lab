@@ -1,0 +1,43 @@
+# Uitnodigingspagina op media01: een statische pagina, zonder login (WEB-01).
+# De pagina is alleen via Traefik (join.pixelpeak.test) bedoeld. De backendpoort 8081 is
+# met een firewallregel in DOCKER-USER beperkt tot edge01 (WEB-02, zie media01/firewall).
+# Gebruik:
+#   cp .env.example .env
+#   sudo docker compose up -d
+
+services:
+  join-page:
+    # Hetzelfde image als de adminapp (vaste tag), zodat er niets extra gedownload hoeft te worden.
+    image: python:3.13-slim
+    container_name: join-page
+    restart: unless-stopped
+    user: "1000:1000"
+    # Toont alleen de map /site. Daarin staat alleen index.html.
+    command: ["python", "-m", "http.server", "8081", "--bind", "0.0.0.0", "--directory", "/site"]
+    ports:
+      # Alleen op het LAN-adres. Niet op het Tailscale-adres en niet op 0.0.0.0.
+      - "${MEDIA01_LAN_IP:?zet MEDIA01_LAN_IP in .env}:8081:8081"
+    environment:
+      - PYTHONDONTWRITEBYTECODE=1
+    volumes:
+      - ./index.html:/site/index.html:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 64m
+    cpus: 0.25
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - apps
+
+networks:
+  apps:

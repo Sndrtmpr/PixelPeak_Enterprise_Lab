@@ -1,0 +1,13 @@
+[Unit]
+Description=Beperk de backendpoorten op media01 tot edge01 (DOCKER-USER)
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/pp-docker-user.sh
+
+[Install]
+WantedBy=multi-user.target

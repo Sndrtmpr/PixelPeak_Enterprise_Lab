@@ -1,0 +1,75 @@
+# Wereldkaart op game01: een statische kaart van de Minecraft-labowereld.
+# - world-map (altijd aan): een lichte webcontainer die alleen de map ./site toont, poort 8090.
+# - map-generator (alleen op aanvraag): maakt eenmalig de kaart uit het volume van de Minecraft-server.
+#   Hij draait dus niet tijdens de normale performancetest of de verdediging.
+# De kaart is alleen via Traefik (map.pixelpeak.test, forward auth) bedoeld. Poort 8090 is met een
+# firewallregel in DOCKER-USER beperkt tot edge01 (zie game01/firewall).
+#
+# Kaart genereren (stop eerst de Minecraft-server, zodat de wereld is opgeslagen):
+#   mkdir -p site
+#   (cd ../minecraft && sudo docker compose stop)
+#   sudo docker compose --profile generate run --rm map-generator
+#   (cd ../minecraft && sudo docker compose start)
+# Kaartservice starten:
+#   cp .env.example .env
+#   sudo docker compose up -d world-map
+
+services:
+  world-map:
+    image: python:3.13-slim
+    container_name: world-map
+    restart: unless-stopped
+    user: "1000:1000"
+    command: ["python", "-m", "http.server", "8090", "--bind", "0.0.0.0", "--directory", "/site"]
+    ports:
+      # Alleen op het LAN-adres van game01, niet op het Tailscale-adres en niet op 0.0.0.0.
+      - "${GAME01_LAN_IP:?zet GAME01_LAN_IP in .env}:8090:8090"
+    environment:
+      - PYTHONDONTWRITEBYTECODE=1
+    volumes:
+      - ./site:/site:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 128m          # opdracht: de kaartwebcontainer gebruikt maximaal 256 MB
+    cpus: 0.25
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  map-generator:
+    profiles: ["generate"]
+    image: python:3.13-slim
+    user: "1000:1000"
+    command: ["python", "/app/generate_map.py"]
+    environment:
+      - MC_DATA=/data
+      - MC_LEVEL=world
+      - MAP_OUT=/out
+      - PYTHONDONTWRITEBYTECODE=1
+    volumes:
+      - mc-data:/data:ro            # de wereld, alleen-lezen
+      - ./generate_map.py:/app/generate_map.py:ro
+      - ./site:/out
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 512m
+    cpus: 1.0
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  mc-data:
+    external: true
+    # Naam van het volume van de Minecraft-server (project "minecraft"). Controleer met "docker volume ls".
+    name: ${MC_VOLUME_NAME:-minecraft_mc-data}

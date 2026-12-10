@@ -99,8 +99,18 @@ http:
     map:
       rule: "Host(`map.pixelpeak.test`)"
       entryPoints: [websecure]
-      middlewares: [secure-headers]
+      # Zelfde keten als de adminapp: eerst zelf aangeleverde identity-headers weghalen, dan forward auth.
+      # De groepscontrole (pp-map-viewers) staat in Authentik, bij de applicatie van de kaart.
+      middlewares: [secure-headers, strip-identity-headers, authentik]
       service: map
+
+    # Single application forward auth voor de kaart: pad van de outpost, naar Authentik.
+    map-outpost:
+      rule: "Host(`map.pixelpeak.test`) && PathPrefix(`/outpost.goauthentik.io/`)"
+      entryPoints: [websecure]
+      priority: 15
+      middlewares: [secure-headers]
+      service: auth
 
   services:
     jellyfin:

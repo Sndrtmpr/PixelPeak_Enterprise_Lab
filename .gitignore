@@ -21,3 +21,5 @@ id_*
 *.local.md
 edge01/traefik/certs/
 media01/jellyfin/certs/
+# gegenereerde wereldkaart (geen Minecraft-wereld of media in Git)
+game01/world-map/site/

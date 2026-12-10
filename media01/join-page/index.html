@@ -8,24 +8,53 @@
     body { max-width: 48rem; margin: 4rem auto; padding: 0 1rem;
            font: 1.1rem/1.6 system-ui; background: #111827; color: #f9fafb; }
     .card { padding: 2rem; border: 1px solid #374151; border-radius: 1rem;
-            background: #1f2937; }
+            background: #1f2937; margin-bottom: 1.5rem; }
     a { color: #93c5fd; }
     code { background: #111827; padding: .15rem .35rem; }
+    .knop { display: inline-block; padding: .6rem 1.2rem; border-radius: .5rem;
+            background: #2563eb; color: #fff; text-decoration: none; }
+    .knop:hover { background: #1d4ed8; }
+    h2 { margin-top: 1.5rem; }
   </style>
 </head>
 <body>
   <main class="card">
     <h1>Word PixelPeak-playtester</h1>
-    <p>Test samen met ons een kleine Minecraft Java-wereld.</p>
+    <p>PixelPeak Studios organiseert een kleine, gecontroleerde playtest op een eigen
+       Minecraft Java-server. We zoeken een beperkt aantal playtesters die samen met ons
+       een kleine wereld uitproberen en feedback geven.</p>
+
+    <h2>Voorwaarden voor deelname</h2>
+    <ul>
+      <li>Je hebt een persoonlijke uitnodiging van het PixelPeak-team.</li>
+      <li>Je hebt een eigen Minecraft Java Edition-account.</li>
+      <li>Je kunt Tailscale installeren en gebruiken op het toestel waarmee je speelt.</li>
+      <li>Je neemt de <a href="#gedragsregels">gedragsregels</a> hieronder aan.</li>
+      <li>Er kunnen maximaal vijf spelers tegelijk op de server.</li>
+    </ul>
+
+    <h2 id="gedragsregels">Gedragsregels</h2>
+    <ul>
+      <li>Gedraag je respectvol tegenover andere spelers en het team.</li>
+      <li>Geen vals spelen, geen vernieling van andermans bouwwerken en geen misbruik van fouten.</li>
+      <li>Deel je uitnodiging en je account met niemand anders.</li>
+      <li>Meld problemen of fouten aan het PixelPeak-team.</li>
+    </ul>
+
     <h2>Hoe schrijf je je in?</h2>
     <ol>
       <li>Vraag een persoonlijke uitnodiging aan bij het PixelPeak-team.</li>
-      <li>Open de ontvangen Authentik-link voor hij vervalt.</li>
+      <li>Open de ontvangen Authentik-link voor hij vervalt. Elke uitnodiging werkt maar één keer.</li>
       <li>Maak je laboaccount aan.</li>
       <li>Wacht op toevoeging aan de Tailscale Minecraft-groep en de Minecraft-whitelist.</li>
     </ol>
-    <p>Een account maken geeft niet automatisch toegang tot de server of wereldkaart.</p>
-    <p>Heb je al een uitnodiging? Open dan de persoonlijke link die je ontvangen hebt.</p>
+    <p>Registratie geeft nog geen toegang tot de server, de wereldkaart of andere diensten.
+       Een beheerder controleert je aanvraag en geeft daarna alleen de rechten die nodig zijn.</p>
+
+    <h2>Heb je al een uitnodiging?</h2>
+    <p>Open de persoonlijke link uit je uitnodiging. Zonder geldige uitnodiging weigert de
+       registratie je aanvraag.</p>
+    <p><a class="knop" href="https://auth.pixelpeak.test/if/flow/enrollment-with-invitation/">Ik heb een uitnodiging</a></p>
   </main>
 </body>
 </html>

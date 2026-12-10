@@ -2,18 +2,20 @@
 
 Overzicht van de drie Debian-VM's die in de buitenste Proxmox-machine draaien. IP-adressen, gateway en Tailscale-gegevens staan in [`docs/network/ip-plan.md`](../docs/network/ip-plan.md) en worden hier bewust niet herhaald.
 
-> Laatst gecontroleerd: `<datum>`
+> Laatst gecontroleerd: 2026-12-10
 
 ## Hardware per VM
 
 | Eigenschap | `edge01` | `media01` | `game01` |
 |---|---|---|---|
 | Rol | Traefik, interne DNS, Tailscale | Jellyfin, Authentik, PostgreSQL, adminapp, uitnodigingspagina, Tailscale | Minecraft, wereldkaartservice, Tailscale |
-| Proxmox VM-ID | `<id>` | `<id>` | `<id>` |
+| Proxmox VM-ID | `101` | `102` | `103` |
 | CPU (cores / sockets) | 1 / 1 | 2 / 1 | 2 / 1 |
 | Geheugen (MiB) | 1536 | 5632 | 3584 |
 | Schijf (GB) | 10 | 28 | 12 |
-| Opslag in Proxmox | `<storage-naam>` | `<storage-naam>` | `<storage-naam>` |
+| Opslag in Proxmox | `local-zfs` | `local-zfs` | `local-zfs` |
+| Processortype | `x86-64-v2-AES` | `x86-64-v2-AES` | `x86-64-v2-AES` |
+| Aangemaakt | ca. 2026-11-26 | ca. 2026-11-26 | ca. 2026-11-26 |
 | Netwerkkaart | VirtIO | VirtIO | VirtIO |
 | Bridge | `vmbr0` | `vmbr0` | `vmbr0` |
 | Proxmox-firewall op de NIC | uit | uit | uit |
@@ -23,8 +25,8 @@ Overzicht van de drie Debian-VM's die in de buitenste Proxmox-machine draaien. I
 
 | Eigenschap | Waarde |
 |---|---|
-| Besturingssysteem | Debian 13 "Trixie" (`<exacte versie, zie /etc/debian_version>`) |
-| Kernel | `6.12.118+deb13-amd64` (`<datum van controle>`) |
+| Besturingssysteem | Debian 13 "Trixie", versie `13.8` (gecontroleerd op `edge01`) |
+| Kernel | `6.12.118+deb13-amd64` (gecontroleerd op `edge01` op 2026-12-10) |
 | Installatiemedium | Debian-ISO van de docent (`<bestandsnaam>`) |
 | Installatiewijze | Handmatige installatie per VM, zonder desktopomgeving, met SSH-server en standaardsysteemhulpmiddelen |
 | Beheergebruiker | `sander` (niet-root, lid van groep `sudo`) |

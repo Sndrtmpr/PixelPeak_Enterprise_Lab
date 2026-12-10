@@ -88,7 +88,7 @@ De VM was gestopt, dus ik startte hem in Proxmox. Daarna controleerde ik dat:
 | Actie | Status |
 |---|---|
 | Het gemeten geheugen van de host (11 GiB, geen swap) opnemen in [`resource-budget.md`](../architecture/resource-budget.md) en het nieuwe risico opnemen in het risicoregister | Open |
-| De docent het bewijs sturen (de oom-melding en de waarde van `free -h`) en vragen of het geheugen van de host omhoog kan of dat de toewijzing mag worden aangepast | Open |
+| Het verschil tussen het opgegeven (15 GB) en het gemeten geheugen van de host (11 GiB) bespreken tijdens de mondelinge verdediging, met de oom-melding en de waarde van `free -h` als bewijs. Ik pas de toewijzing niet zelf aan, want de opdracht schrijft ze voor. | Open |
 | Maatregelen binnen de voorgeschreven toewijzing onderzoeken, na het meten van het werkelijke gebruik per VM (`PVE-01`) | Open |
 | Eventueel de ZFS-cache van de host beperken | Open, afhankelijk van de uitkomst van de meting |
 | Bewaking en een melding bij uitval | Niet gedaan, buiten de scope van dit lab |

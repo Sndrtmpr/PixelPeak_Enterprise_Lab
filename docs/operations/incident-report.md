@@ -2,84 +2,95 @@
 
 ## Samenvatting
 
-Op 2026-12-10 hield `media01` om 10:32 lokaal op met loggen (ik merkte de uitval rond 11:10) en kwam hij rond 11:31 terug met een uptime van 0 minuten. Op die VM draaien Jellyfin, Authentik, PostgreSQL, de adminapp en de uitnodigingspagina. Zowel de dienst als mijn beheerpad via Tailscale vielen dus tegelijk weg. Ik bereikte de VM weer via NetBird en het labnetwerk, en na de herstart waren alle containers `healthy` en stond de firewallregel er weer. De vorige boot eindigde zonder normale shutdown (`last` markeert hem als `crash`). De oorzaak is nog niet bevestigd (zie "Oorzaak").
+Op 2026-12-10 om 11:14 beëindigde de kernel van de Proxmox-host het proces van VM `102` (`media01`) omdat het geheugen van de host op was (`Out of memory: Killed process … (kvm)`). Op die VM draaien Jellyfin, Authentik, PostgreSQL, de adminapp en de uitnodigingspagina. De VM bleef daarna uit tot ik hem om 11:31 zelf opnieuw startte. De oorzaak is dat de host minder geheugen heeft (11 GiB, zonder swap) dan de 15 GB die de opdracht als maximum noemt, terwijl ik de VM's volgens de opdracht 10,5 GiB gaf. Ik volgde de voorgeschreven toewijzing en controleerde het werkelijke geheugen van de host pas na het incident.
 
-Dit is het enige incident met echte impact op de diensten. Ik beschrijf daarnaast de kleinere incidenten die ik tijdens het project tegenkwam en waar ik uit leerde (sectie "Andere incidenten").
+Dit is het enige incident met echte impact op de diensten. Daarnaast beschrijf ik de kleinere incidenten die ik tegenkwam en waar ik uit leerde (sectie "Andere incidenten").
 
-## Tijdlijn (2026-12-10)
+## Tijdlijn (2026-12-10, lokale tijd)
 
 | Tijd | Wat gebeurde er |
 |---|---|
-| 10:32:44 (lokaal) | Laatste logregel van de vorige boot op `media01` (een normale `anacron`-regel, zonder fout of afsluiting). |
-| ca. 11:10 | Ik merkte dat `media01` niet meer reageerde. `ssh` naar het Tailscale-adres gaf een time-out. |
-| kort daarna | `tailscale status` toonde `media01` als offline (laatst gezien ongeveer 15 minuten eerder). `ping 10.20.27.202` gaf 100 % verlies. |
-| daarna | Ik zette NetBird aan en bereikte zo het labnetwerk en de Proxmox-webinterface. De VM stond daar als draaiend. |
-| 11:31 (lokaal) | De VM startte opnieuw (eerste logregel van de nieuwe boot 11:31:59). `ssh sander@10.20.27.202` lukte kort daarna. `uptime` gaf 0 minuten. `docker ps` toonde alle zes containers als `healthy`. `sudo iptables -S DOCKER-USER` toonde de regel op `8080,8081,8096,9000`. |
-| na het herstel | Tailscale op `media01` was weer verbonden en de diensten antwoordden weer. |
+| 10:32:44 | Laatste logregel van `media01` voor de stop (een gewone `anacron`-regel, zonder fout). |
+| 11:10 (ca.) | Ik merkte dat `media01` niet meer reageerde: `ssh` naar het Tailscale-adres gaf een time-out, `tailscale status` toonde de VM als offline en `ping` naar het labadres gaf 100 % verlies. |
+| 11:14:00 | Syslog van de host: `kvm invoked oom-killer`, daarna `Out of memory: Killed process 13600 (kvm)` met als geheugengroep `/qemu.slice/102.scope`. Dat is VM `102`. |
+| 11:31:00 | Ik startte VM `102` in Proxmox (taak `VM 102 - Start`, door `root@pam`, afgerond om 11:31:03). |
+| 11:31:59 | Eerste logregel van de nieuwe boot van `media01`. `ssh sander@10.20.27.202` lukte kort daarna, `uptime` gaf 0 minuten en alle zes containers waren `healthy`. De `DOCKER-USER`-regel stond er weer. |
 
 ## Impact
 
-- Jellyfin, Authentik, de adminapp en de uitnodigingspagina waren vermoedelijk ongeveer een uur niet beschikbaar: van de laatste logregel (10:32) tot de herstart (11:31). Ik merkte het zelf pas rond 11:10. Of de diensten tussen 10:32 en 11:10 al onbereikbaar waren, mat ik niet.
-- Omdat de kaart en de adminapp via forward auth op Authentik steunen, waren die in dat venster ook niet bruikbaar. Dat verwachtte ik op basis van `FAIL-01`. Ik mat het toen zelf niet.
-- Er ging geen data verloren: de Docker-volumes en databases bleven intact.
-- Er waren op dat moment geen echte gebruikers. De impact bleef beperkt tot mijn eigen tests.
+- Jellyfin, Authentik, de adminapp en de uitnodigingspagina waren niet beschikbaar tot ik de VM opnieuw startte. Vanaf het einde van de log (10:32) tot 11:31 is dat ongeveer een uur. Ik merkte het zelf pas rond 11:10 en mat niet of de diensten tussen 10:32 en 11:10 al onbereikbaar waren.
+- Omdat de kaart en de adminapp via forward auth op Authentik steunen, waren die ook niet bruikbaar. Dat verwachtte ik op basis van `FAIL-01`. Ik mat het toen zelf niet.
+- Er ging geen data verloren: de Docker-volumes en de databases waren intact na de start.
+- `edge01` en `game01` bleven draaien. Er waren op dat moment geen echte gebruikers.
 
 ## Detectie
 
-Ik merkte het zelf: mijn SSH-verbinding en `ping` liepen vast en Tailscale toonde de VM als offline. Er is geen automatische bewaking. Dat is een bekende beperking van dit labproject.
+Ik merkte het zelf, doordat mijn SSH-verbinding en `ping` vastliepen en Tailscale de VM als offline toonde. Er is geen automatische bewaking. Dat is een bekende beperking van dit labproject.
 
 ## Diagnose
 
-1. Eerst keek ik of het aan mijn laptop lag. `tailscale status` met het beheerdersaccount toonde `media01` als offline, de andere twee VM's niet.
-2. Daarna keek ik of Tailscale het enige probleem was. `ping` naar het labadres `10.20.27.202` gaf ook 100 % verlies, dus het was geen Tailscale-probleem.
-3. Via NetBird kwam ik op het labnetwerk en in Proxmox. Daar zag ik dat de VM bestond en draaide. Een draaiende VM zonder netwerk past bij een herstart, en dat bevestigde de uptime van 0 minuten.
+1. Ik controleerde eerst of het aan mijn laptop lag. `tailscale status` toonde alleen `media01` als offline.
+2. `ping` naar het labadres `10.20.27.202` gaf ook 100 % verlies, dus het was geen Tailscale-probleem.
+3. Via NetBird kwam ik op het labnetwerk en in Proxmox. De VM stond daar als gestopt.
+4. Op `media01` zelf vond ik na de start geen aanwijzing: `last -x` toonde dat de vorige boot zonder `shutdown`-record eindigde (`crash`), `journalctl -b -1` eindigde zonder foutmelding, en een zoekopdracht naar `oom` of `panic` in de log van de VM gaf niets. De oorzaak zat dus buiten de VM.
+5. In de taakgeschiedenis van VM `102` stond alleen mijn `Start` van 11:31, geen `Stop`, `Shutdown` of `Reset`.
+6. In de syslog van de Proxmox-host, in een shell op de node, vond ik de oom-melding van 11:14. Het geheugenverbruik van de host bevestigde de oorzaak (zie hieronder).
+
+## Oorzaak
+
+De kernel van de Proxmox-host beëindigde het `kvm`-proces van VM `102` door een tekort aan geheugen op de host. Dat blijkt uit de syslog van de host (`journalctl`):
+
+- `kvm invoked oom-killer` om 11:14:00, met `global_oom`.
+- `Out of memory: Killed process 13600 (kvm) … anon-rss:5479416kB`, in de groep `/qemu.slice/102.scope`. Dat is bijna 5,5 GB aan geheugen van de VM.
+- `102.scope: Failed with result 'oom-kill'`.
+
+Het geheugen van de host (gemeten na het incident, met de drie VM's draaiend):
+
+| Meting | Waarde |
+|---|---|
+| Totaal geheugen van de host (`free -h`) | 11 GiB |
+| In gebruik | 8,2 GiB |
+| Vrij | 3,8 GiB |
+| Swap | 0 B |
+| ZFS-cache (`size` en `c_max` in `arcstats`) | ca. 1,3 GiB (maximaal) |
+
+De opdracht noemt 15 GB als maximum voor het project en schrijft de toewijzing per VM voor (1,5 GB voor `edge01`, 5,5 GB voor `media01`, 3,5 GB voor `game01`). Ik volgde dat, en mijn budget in [`resource-budget.md`](../architecture/resource-budget.md) liet daardoor 4,5 GB vrij voor Proxmox en overhead. De host ziet echter 11 GiB. De drie VM's samen krijgen 10,5 GiB, en daarbovenop komen de ZFS-cache (ca. 1,3 GiB), de overhead van elk `kvm`-proces en Proxmox zelf. Dat is meer dan er is. Zolang de VM's hun geheugen niet vol gebruikten, merkte ik daar niets van. Een gast gebruikt na verloop van tijd steeds meer geheugen (bijvoorbeeld voor zijn bestandscache), tot de host zonder swap geen ruimte meer heeft. De kernel kiest dan het grootste proces, en dat was de VM met de meeste RAM: `media01`.
+
+Een verschil dat ik niet kan verklaren: de VM stopte met loggen om 10:32, terwijl de oom-melding om 11:14 staat. Mogelijk liep `media01` onder druk van geheugentekort op de host al vast voordat de kernel hem beëindigde. Dat is een hypothese en geen bewijs.
 
 ## Herstel
 
-Er was geen ingreep nodig. De VM was op eigen kracht teruggekomen. Ik controleerde na het herstel dat:
+De VM was gestopt, dus ik startte hem in Proxmox. Daarna controleerde ik dat:
 
 - alle containers `healthy` waren;
 - de `DOCKER-USER`-regel van `pp-docker-user.service` er weer stond;
 - Tailscale op de VM verbonden was.
 
-## Oorzaak
-
-De oorzaak is niet bevestigd, maar mijn onderzoek sluit enkele verklaringen uit. De systeemklok van `media01` staat op UTC (lokale tijd is UTC+1).
-
-- `last -x reboot shutdown`: voor de vorige boot staat geen `shutdown`-record, en `last` markeert die sessie als `crash`. Bij mijn geplande herstart van 2026-12-09 om 13:11 UTC staat er wel een `shutdown`-record.
-- `sudo journalctl -b -1 -e`: de laatste regels (tot 09:32:44 UTC, dus 10:32:44 lokaal) zijn gewone meldingen van Tailscale, `sudo` en `anacron`. Er staat geen afsluiting, fout of waarschuwing bij. De log houdt gewoon op.
-- `sudo journalctl -b -1 -k | grep -i -E "oom|out of memory|panic"`: geen resultaat. Een tekort aan geheugen of een kernelcrash in de VM zie ik dus niet in de log.
-- De nieuwe boot begon op 10:31:59 UTC (11:31:59 lokaal). Er zit dus ongeveer een uur zonder logregels tussen de twee boots.
-
-Dit past bij een stop van buitenaf of een vastgelopen VM zonder tijd om iets te loggen, en niet bij een normale herstart of een geheugentekort binnen de VM. Welke van de twee het was, weet ik niet: ik heb de taaklog van Proxmox voor VM `102` nog niet bekeken, en ik heb de reden van de herstart ook niet kunnen vaststellen.
-
-Opmerking over mijn eerste meting: `journalctl --list-boots` zonder `sudo` toonde als laatste regel 10:30 lokaal. Dat klopte niet helemaal, want ik zit niet in de groepen `adm` of `systemd-journal` en zie zonder `sudo` alleen mijn eigen meldingen. Met `sudo` is het einde van de vorige boot 10:32:44 lokaal.
-
-Wat ik nog kan nakijken: de taaklog van Proxmox voor VM `102` rond 10:30 tot 11:30 lokaal, en de logs van de Proxmox-host zelf.
-
 ## Wat werkte en wat niet
 
 **Wat werkte**
-- De firewallregel stond er na de herstart weer, dankzij de systemd-service. Daarmee is `R-07` gedeeltelijk gemeten (zie [`risk-register.md`](../testing/risk-register.md)).
-- Alle containers kwamen op eigen kracht terug.
-- Het tweede beheerpad (NetBird naar het labnetwerk) bleef bruikbaar toen Tailscale op `media01` wegviel.
+- Na de start kwam alles zonder ingreep terug: containers, firewallregel en Tailscale. Daarmee is `R-07` gedeeltelijk gemeten (zie [`risk-register.md`](../testing/risk-register.md)).
+- Het tweede beheerpad (NetBird naar het labnetwerk en Proxmox) bleef bruikbaar toen Tailscale op `media01` wegviel.
 
 **Wat niet werkte**
-- Een kort venster net na het opstarten van de VM, waarin containers draaien vóór de regel, heb ik niet gemeten. Ik zag alleen dat de regel er bij mijn eerste controle al stond.
-- Er is geen bewaking. Ik merkte de uitval alleen omdat ik toevallig aan het werk was.
+- Het totale geheugen van de host klopte niet met het maximum uit de opdracht, en ik controleerde dat niet met `free -h` voordat ik de VM's volgens de voorgeschreven toewijzing aanmaakte. De ZFS-cache en de overhead van `kvm` nam ik niet mee in het budget.
+- Er is geen bewaking, dus ik merkte de uitval alleen omdat ik toevallig aan het werk was.
+- Een kort venster net na het opstarten van de VM (containers die draaien vóór de firewallregel) mat ik niet (`R-07`).
 
 ## Wat ik hieruit haal
 
-1. Een beheerpad dat helemaal van Tailscale afhangt, is een enkel punt van falen. Het tweede pad (NetBird naar het labnetwerk) was onmisbaar.
-2. Mijn aanname dat de VM-herstart geen blijvende schade doet, klopte: de volumes, de firewall en de containers kwamen terug. Dat is bewijs voor `R-07`, maar het is geen volledige test van een geplande herstart.
-3. Een onverklaarde herstart noteer ik als onopgelost in plaats van een oorzaak te raden.
+1. Een voorgeschreven resourcegrens op papier hoeft niet gelijk te zijn aan wat de machine werkelijk heeft. Ik controleer voortaan het werkelijke geheugen van de host (`free -h`) voordat ik VM's aanmaak, en ik reken de cache en overhead mee.
+2. Een beheerpad dat helemaal van Tailscale afhangt, is een enkel punt van falen. Het tweede pad was onmisbaar.
+3. Een gast die uit zichzelf stopt, terwijl zijn eigen logs niets tonen, wijst naar de host.
 
 ## Acties
 
 | Actie | Status |
 |---|---|
-| De Proxmox-taaklog van VM `102` nakijken (zie "Oorzaak") | Open |
-| Een geplande herstart van `media01` testen en het venster tussen het opstarten van de containers en het laden van de firewallregel meten (`R-07`) | Open |
+| Het gemeten geheugen van de host (11 GiB, geen swap) opnemen in [`resource-budget.md`](../architecture/resource-budget.md) en het nieuwe risico opnemen in het risicoregister | Open |
+| De docent het bewijs sturen (de oom-melding en de waarde van `free -h`) en vragen of het geheugen van de host omhoog kan of dat de toewijzing mag worden aangepast | Open |
+| Maatregelen binnen de voorgeschreven toewijzing onderzoeken, na het meten van het werkelijke gebruik per VM (`PVE-01`) | Open |
+| Eventueel de ZFS-cache van de host beperken | Open, afhankelijk van de uitkomst van de meting |
 | Bewaking en een melding bij uitval | Niet gedaan, buiten de scope van dit lab |
 
 ## Andere incidenten

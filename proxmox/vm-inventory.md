@@ -2,7 +2,7 @@
 
 Overzicht van de drie Debian-VM's die in de buitenste Proxmox-machine draaien. IP-adressen, gateway en Tailscale-gegevens staan in [`docs/network/ip-plan.md`](../docs/network/ip-plan.md) en worden hier bewust niet herhaald.
 
-> Laatst gecontroleerd: 2026-12-10
+> Laatst gecontroleerd: 2026-12-11
 
 ## Hardware per VM
 
@@ -39,6 +39,7 @@ Overzicht van de drie Debian-VM's die in de buitenste Proxmox-machine draaien. I
 - De VM's gebruiken **geen** extra bridge of VLAN, zoals de opdracht vereist.
 - Er wordt **geen** applicatieworkload op de Proxmox-host zelf uitgevoerd.
 - Geheugen is vast toegewezen en er is geen overcommit (zie [`resource-budget.md`](../docs/architecture/resource-budget.md)).
+- In Proxmox staat ook VM `100` (`Website`). Mijn docent maakte die tijdens de uitleg van Proxmox aan als voorbeeld. Ik gebruik hem niet en heb hem niet aangepast. Hij staat uit en hoort niet bij mijn opdracht.
 
 ## Controleopdrachten
 

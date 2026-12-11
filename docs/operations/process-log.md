@@ -111,3 +111,42 @@ Bij de uitleg van stappen, het nalezen van configuratie en het opstellen en verb
 ## 9. Bronnen
 
 De bronnen en hun gebruik staan in het README, sectie 10.
+
+## 10. Eindvraag en antwoord
+
+> Waarom hebben de publieke uitnodigingspagina, Jellyfin, de groepsgebonden wereldkaart en Minecraft verschillende beveiligingslagen nodig, en hoe voorkomen we dat registratie, VPN-toegang, een reverse proxy of een geslaagde login onbedoeld te veel vertrouwen geeft?
+
+### 10.1 Kort antwoord
+
+De vier diensten verschillen in wie ze moeten bereiken, wat er misgaat als de verkeerde persoon ze bereikt en welk protocol ze spreken. De beveiliging volgt dat verschil. Een uitnodigingspagina zonder login heeft andere lagen nodig dan een beheertool of een spelserver. Ik voorkom te veel vertrouwen door elke laag maar één ding te laten bewijzen en de volgende laag nooit te laten overslaan: het netwerk bewijst alleen dat je een pad hebt, Authentik bewijst wie je bent en of je in de juiste groep zit, en de backend vertrouwt alleen Traefik. Geen enkele laag mag de taak van een andere laag overnemen.
+
+### 10.2 Waarom de vier diensten andere lagen krijgen
+
+| Dienst | Wat er op het spel staat | Lagen die ik koos | Waarom niet meer of minder |
+|---|---|---|---|
+| Uitnodigingspagina (`join.pixelpeak.test`) | Niets gevoeligs: de pagina is statisch en toont alleen de weg naar de registratie. | Tailscale-toegang tot `edge01`, Traefik met beveiligingsheaders, backend `8081` alleen bereikbaar vanaf `edge01` (`WEB-01`, `WEB-02`). Geen login. | Een login zou de pagina onbruikbaar maken voor wie nog geen account heeft. Het risico zit in de registratie zelf, niet in de pagina (zie 10.3). |
+| Jellyfin | Inhoud en accounts van gebruikers. | Tailscale (gast bereikt alleen `edge01:443`), Traefik, Authentik-SSO met een applicatiebinding op `pp-media-users` en `pp-it-admins`, en backend `8096` dicht voor alles behalve `edge01` (`VPN-01`, `JEL-01`, `JEL-02`, `PRX-02`). | Een tailnetlid mag het pad hebben zonder de inhoud te mogen zien. Daarom is een tweede, aparte controle nodig. |
+| Wereldkaart (`map.pixelpeak.test`) | Informatie over de wereld, bedoeld voor een kleine groep. | Zoals Jellyfin, maar met forward auth in Traefik, een binding op alleen `pp-map-viewers` en verwijdering van zelf meegestuurde identiteitsheaders. Backend `8090` alleen vanaf `edge01` (`MAP-01`, `MAP-02`, `MAP-03`). | De kaart heeft zelf geen login. Alles wat de toegang bepaalt, moet dus vóór de applicatie zitten. |
+| Minecraft | Een spelserver die ik niet kan laten praten met Authentik: het is geen HTTP. | Tailscale-regel alleen voor de Minecraft-groep naar `game01:25565`, online-mode (de server vraagt een versleutelde login), whitelist, RCON op drie plaatsen dicht (`VPN-02`, `VPN-03`, `MC-02`, `MC-01` deel 1). | Traefik en SSO helpen hier niet. Het netwerk en de eigen toegangslijst van de server zijn de enige lagen die passen. |
+
+### 10.3 Waar vertrouwen onbedoeld te groot kan worden, en wat ik ertegen deed
+
+1. **Registratie is geen toegang.** Wie zich via een uitnodiging registreert, komt alleen in `pp-pending-players`. Die groep is aan geen enkele toepassing gebonden. De uitnodiging is eenmalig en vervalt (`IAM-03`, `IAM-04`). Een geregistreerde gebruiker kreeg bij Jellyfin en Authentik-beheer `Toestemming geweigerd` (`JEL-02`, `SEC-02`, `IAM-05`). Pas een beheerder die de gebruiker goedkeurt, geeft rechten.
+2. **VPN-toegang is geen toegang tot de toepassing.** Tailscale bewijst dat een apparaat een pad heeft, niet dat de gebruiker iets mag. Een gast die alleen `edge01` ziet, bereikt `media01` en `game01` niet (`SEC-01`, `VPN-04` netwerkdeel). Komt hij wel bij Jellyfin of de kaart, dan houdt Authentik hem tegen als de groep ontbreekt (`VPN-04` Authentik-deel). De Tailscale-regels staan op tags, niet op adressen of personen ([`tailscale-policy.md`](../access/tailscale-policy.md)).
+3. **Een reverse proxy is geen veiligheidsgrens als de achterkant open staat.** Als iemand op het labnetwerk rechtstreeks `media01:8096` of `game01:8090` aanspreekt, helpt de login op Traefik niet. Daarom staan de backendpoorten dicht voor alles behalve `edge01`. Docker omzeilt de gewone firewall, dus plaatste ik de regels in `DOCKER-USER` ([`016`](../architecture/decisions/016-firewall-op-backendpoorten-media01.md); `PRX-02`, `PRX-03`, `WEB-02`, `MAP-03`). Traefik verwijdert ook identiteitsheaders die de client zelf meestuurt, zodat niemand zich kan voordoen als beheerder (`IAM-02`). Het dashboard staat uit.
+4. **Een geslaagde login is geen autorisatie.** Inloggen bewijst wie je bent, niet wat je mag. Elke toepassing heeft daarom een eigen binding op een groep: Jellyfin op twee groepen, de kaart alleen op `pp-map-viewers`, de adminapp alleen op `pp-it-admins` met TOTP als extra stap (`IAM-01`). Een beheerder krijgt de kaart dus niet automatisch: `pp-test-it` kreeg daar `Toestemming geweigerd`. Dat is least privilege (`IAM-05`).
+
+### 10.4 Principes die hieruit volgen
+
+- **Eén taak per laag.** Netwerk: pad. Authentik: identiteit en groep. Traefik: routering en headers. Backend: alleen Traefik toelaten.
+- **Weigeren als standaard.** Nieuwe gebruikers krijgen geen rechten, nieuwe poorten zijn dicht, onbekende hosts geven `404`.
+- **Elke laag apart testen.** Ik test steeds met een identiteit die de ene laag wel en de volgende niet doorstaat, zodat ik zie welke laag weigert.
+- **Uitval mag niet openen.** Bij uitval van Authentik falen de kaart en de adminapp en mislukt een nieuwe Jellyfin-login (`FAIL-01`).
+
+### 10.5 Wat dit niet oplost
+
+- Een bestaande Jellyfin-sessie blijft werken als Authentik uitvalt of als ik een gebruiker offboard (`FAIL-01`, `IAM-06`).
+- SSH staat op elke interface open en valt buiten `DOCKER-USER` (flow F23); `avahi` luistert onnodig (`R-09`).
+- Authentik draait op één VM: eigen uitval blokkeert nieuwe logins. Bij het geheugenincident van 2026-12-10 gebeurde dat ca. een uur (`R-08`).
+- Minecraft: ik bewees de bereikbaarheid en online-mode, niet de whitelist met een echte speler, omdat ik geen Java-licentie heb (`MC-01` deel 2).
+- De Tailscale-regels staan centraal in de adminconsole; een fout daar werkt door op alle VM's.

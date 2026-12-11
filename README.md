@@ -206,4 +206,4 @@ Belandt er toch een secret in Git, dan is verwijderen uit het laatste bestand on
 
 > Waarom hebben de publieke uitnodigingspagina, Jellyfin, de groepsgebonden wereldkaart en Minecraft verschillende beveiligingslagen nodig, en hoe voorkomen we dat registratie, VPN-toegang, een reverse proxy of een geslaagde login onbedoeld te veel vertrouwen geeft?
 
-Het onderbouwde antwoord komt in het afsluitende deel van het procesdossier (`docs/operations/process-log.md`).
+Het onderbouwde antwoord staat in het afsluitende deel van het procesdossier: [sectie 10 van `process-log.md`](docs/operations/process-log.md#10-eindvraag-en-antwoord).

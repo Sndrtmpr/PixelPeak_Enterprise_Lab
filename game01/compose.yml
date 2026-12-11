@@ -1,0 +1,18 @@
+# game01: Minecraft en de wereldkaart in één bestand.
+#
+# Nieuwe VM: bereid elke map voor (.env uit .env.example) en maak eerst het
+# volume aan dat beide diensten delen. De kaartgenerator leest de wereld uit
+# dat volume en definieert het als extern:
+#   docker volume create minecraft_mc-data
+#   docker compose up -d
+#
+# Let op:
+# - In de draaiende opstelling start ik elke dienst vanuit zijn eigen map
+#   (projecten minecraft en world-map). Start dit bestand niet naast de losse
+#   projecten: de containernamen zijn vast en zouden botsen.
+# - De kaart genereer ik alleen op aanvraag: docker compose --profile generate run --rm map-generator
+#   (zie docs/architecture/decisions/017-wereldkaart-op-game01.md).
+# - Controle zonder iets te starten: docker compose -f compose.yml config -q
+include:
+  - minecraft/compose.yaml
+  - world-map/compose.yaml

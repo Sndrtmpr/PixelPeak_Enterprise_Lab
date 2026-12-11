@@ -27,7 +27,7 @@ Overzicht van de drie Debian-VM's die in de buitenste Proxmox-machine draaien. I
 |---|---|
 | Besturingssysteem | Debian 13 "Trixie", versie `13.8` (gecontroleerd op `edge01`) |
 | Kernel | `6.12.118+deb13-amd64` (gecontroleerd op `edge01` op 2026-12-10) |
-| Installatiemedium | Debian-ISO van de docent (`<bestandsnaam>`) |
+| Installatiemedium | Debian-ISO van de docent (`debian-13.7.0-amd64-netinst.iso`). Ik installeerde vanaf versie 13.7 en werkte daarna bij naar 13.8 met de pakketbeheerder. |
 | Installatiewijze | Handmatige installatie per VM, zonder desktopomgeving, met SSH-server en standaardsysteemhulpmiddelen |
 | Beheergebruiker | `sander` (niet-root, lid van groep `sudo`) |
 | Netwerkbeheer | NetworkManager (`nmcli`) |

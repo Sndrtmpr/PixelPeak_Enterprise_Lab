@@ -1,0 +1,20 @@
+# media01: alle diensten in één bestand (Authentik, Jellyfin, adminapp, uitnodigingspagina).
+#
+# Nieuwe VM: bereid elke map voor zoals bovenaan zijn compose.yaml staat
+# (.env uit .env.example, mappen voor data) en start dan alles met:
+#   docker compose up -d
+#
+# Let op:
+# - In de draaiende opstelling start ik elke dienst vanuit zijn eigen map
+#   (projecten authentik, jellyfin, adminapp en join-page). Dit bestand voegt ze
+#   samen onder één project (media01). De netwerken heten dan media01_app,
+#   media01_db en media01_apps.
+# - De adminapp en de uitnodigingspagina delen dan het netwerk `apps`.
+# - Start dit bestand niet naast de losse projecten: de containernamen zijn
+#   vast en zouden botsen.
+# - Controle zonder iets te starten: docker compose -f compose.yml config -q
+include:
+  - authentik/compose.yaml
+  - jellyfin/compose.yaml
+  - adminapp/compose.yaml
+  - join-page/compose.yaml

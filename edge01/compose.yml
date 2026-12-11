@@ -1,0 +1,15 @@
+# edge01: Traefik (reverse proxy) en de interne DNS-servers in één bestand.
+#
+# Nieuwe VM: bereid beide mappen voor (.env uit .env.example; voor Traefik ook
+# de map certs/ met het servercertificaat, zie docs/architecture/decisions/013-lab-ca-en-certificaten.md)
+# en start dan alles met:
+#   docker compose up -d
+#
+# Let op:
+# - In de draaiende opstelling start ik Traefik en de DNS-containers vanuit hun
+#   eigen map (projecten traefik en dns). Start dit bestand niet naast de losse
+#   projecten: de containernamen zijn vast en zouden botsen.
+# - Controle zonder iets te starten: docker compose -f compose.yml config -q
+include:
+  - traefik/compose.yaml
+  - dns/compose.yaml

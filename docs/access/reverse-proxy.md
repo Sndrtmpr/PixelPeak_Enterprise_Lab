@@ -58,6 +58,15 @@ De certificaten komen van een eigen lab-CA (`PixelPeak Lab CA`, 365 dagen), met 
 
 De accesslog staat in JSON-formaat. Alle request-headers (cookies, `Authorization`), het pad (bij Jellyfin kan dat tokens bevatten) en de gebruikersnaam laat ik weg. `RouterName` en `ServiceName` blijven staan. Gecontroleerd bij `PRX-01` (deel 5).
 
+## WebSockets en direct play
+
+Traefik stuurt WebSocket-verbindingen en grote mediastromen door zonder extra instellingen. Ik controleerde beide via `jellyfin.pixelpeak.test` (`PRX-01`, deel 9 en 10):
+
+- Jellyfin opent na het inloggen een WebSocket naar `/socket`. In de ontwikkelaarstools van Chrome staat die verbinding met status `101 Switching Protocols`.
+- Een testbestand speelt af met afspeelmethode `Direct afspelen`: de client krijgt het bestand zoals het is en `media01` hoeft niet te transcoderen.
+
+Opvallend: Jellyfin zet het sessietoken in de query van de WebSocket-URL (`socket?api_key=…`). Daarom laat de accesslog van Traefik het pad weg (zie Logging), en neem ik geen schermafbeeldingen op waarop die URL volledig zichtbaar is.
+
 ## Dashboard
 
 Het dashboard en de API staan uit (`dashboard: false`, `insecure: false`) en er luistert niets op 8080 of 8082 buiten de container (`PRX-01`). Als ik het later nodig heb, zet ik het achter forward auth en `pp-it-admins`.
@@ -77,7 +86,7 @@ Eindgebruikers mogen de backends niet rechtstreeks bereiken. Dat regel ik op twe
 
 | Test | Resultaat |
 |---|---|
-| `PRX-01` routering, redirect, `404`, accesslog, herstart en routes naar alle backends | PASS |
+| `PRX-01` routering, redirect, `404`, accesslog, herstart, routes naar alle backends, WebSocket (`101`) en direct play | PASS |
 | `PRX-02` en `PRX-03` backends zijn niet rechtstreeks bereikbaar | PASS |
 | `IAM-02` en `MAP-03` zelf meegestuurde identiteitsheaders helpen niet | PASS |
 | `FAIL-01` Authentik valt uit | PASS (de routes gaan dicht) |

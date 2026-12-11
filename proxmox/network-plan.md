@@ -20,5 +20,5 @@ Ik bereik de Proxmox-webinterface vanaf mijn laptop alleen via NetBird, dat mijn
 
 ## Beperkingen
 
-- Ik controleerde de adressen `.201` en `.203` nog niet met `arping` op een dubbel gebruik in het labnetwerk (zie `ip-plan.md`).
+- Ik controleerde de adressen `.201`, `.202` en `.203` op 2026-12-11 met `arping` op dubbel gebruik: er antwoordde telkens één apparaat, de verwachte VM (zie `ip-plan.md`).
 - De buitenste Proxmox-machine is niet van mij. Ik heb er alleen gebruik van gemaakt en ik documenteer er geen instellingen van die ik niet zelf maakte.

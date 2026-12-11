@@ -1,7 +1,7 @@
 # 012 - Enrollment met eenmalige uitnodiging
 
 - **Datum:** 2026-12-09
-- **Status:** uitgerold en getest (`IAM-03`, `IAM-04`); `IAM-05` volgt
+- **Status:** uitgerold en getest (`IAM-03`, `IAM-04`); `IAM-05` en `IAM-06` slaagden daarna
 - **Gerelateerd:** [`011-authentik-op-media01.md`](011-authentik-op-media01.md), [`../../testing/acceptance-tests.md`](../../testing/acceptance-tests.md)
 
 ## Context
@@ -45,4 +45,4 @@ Details en afwijkende eerdere metingen staan in sectie 3e van de testmatrix.
 - Bij het testen deel ik privévensters: één vers venster per test, anders zijn resultaten onbetrouwbaar.
 - Eerdere metingen met een korte vervaldatum waren verstoord door een verkeerd ingevulde datum (11-12) en gedeelde sessies. Ik herhaalde de test zuiver.
 - Uitnodigingslinks zijn geheim. Ze staan niet in Git, screenshots of het dossier.
-- Nog te doen: `IAM-05` (een pending-gebruiker bereikt niets), rechten voor `pp-it-admins` en de documentatie in `enrollment-lifecycle.md`.
+- Afgerond na deze notitie: `IAM-05` (een pending-gebruiker bereikt niets), `IAM-06`, de rechten voor `pp-it-admins` ([`015`](015-adminapp-met-forward-auth.md)) en de documentatie in [`enrollment-lifecycle.md`](../../access/enrollment-lifecycle.md).

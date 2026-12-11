@@ -62,7 +62,7 @@ Details staan in de [testmatrix](../../testing/acceptance-tests.md) (`DNS-01`).
 
 ## Gevolgen en aandachtspunten
 
-- **De namen verwijzen nu al naar `edge01`, maar Traefik draait nog niet.** Poort 443 op `edge01` blijft dicht tot Traefik er staat (`PRX-01`, `BLOCKED`).
+- **De namen verwijzen naar `edge01`, ook toen Traefik er nog niet stond.** Poort 443 bleef dicht tot Traefik draaide ([`009`](009-traefik-als-reverse-proxy.md)). `PRX-01` slaagde daarna.
 - **Toegang blijft apart.** `mc.pixelpeak.test` lost voor iedere tailnetgebruiker op naar `game01`, maar alleen de Minecraft-groep bereikt TCP/25565. De naam geeft dus geen toegang.
 - **Lokale clients.** Een client op het labnetwerk gebruikt deze DNS alleen als ik hem expliciet instel op `10.20.27.201`.
 - **Opstartvolgorde.** De DNS-poort is gebonden aan het Tailscale-adres. Als Docker start voordat `tailscaled` dat adres heeft, kan de binding mislukken. Dit valt onder risico `R-01` in het [risicoregister](../../testing/risk-register.md). Ik testte één herstart van `edge01` en zag geen probleem. Ik stelde geen vaste opstartvolgorde in.

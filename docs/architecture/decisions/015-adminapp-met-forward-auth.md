@@ -1,7 +1,7 @@
 # 015 - Adminapp met Authentik forward auth
 
 - **Datum:** 2026-12-09
-- **Status:** uitgerold en getest (`IAM-01`, `IAM-02`, deel van `FAIL-01`); rechtstreekse toegang tot de backend nog te beperken (`PRX-03`, risico `R-06`)
+- **Status:** uitgerold en getest (`IAM-01`, `IAM-02`, deel van `FAIL-01`); rechtstreekse toegang tot de backend is daarna afgesloten (`PRX-03`, [`016`](016-firewall-op-backendpoorten-media01.md))
 - **Gerelateerd:** [`009-traefik-als-reverse-proxy.md`](009-traefik-als-reverse-proxy.md), [`011-authentik-op-media01.md`](011-authentik-op-media01.md), [`012-enrollment-met-uitnodiging.md`](012-enrollment-met-uitnodiging.md), [`014-jellyfin-sso-met-authentik.md`](014-jellyfin-sso-met-authentik.md)
 
 ## Context
@@ -47,4 +47,4 @@ De opdracht vraagt een kleine adminapp die geen eigen OIDC heeft, alleen via Tra
 - **Rechtstreekse toegang.** Wie poort 8080 op `media01` rechtstreeks bereikt, omzeilt Traefik en kan identiteitsheaders zelf meesturen. Ik beperk dat met een regel in `DOCKER-USER` bij `PRX-03` en noteer het als `R-06`.
 - **Waarschuwing van Traefik.** De middleware `authentik` heeft geen `maxResponseBodySize`. Ik noteer dit als `R-05`.
 - **Sessies.** Traefik vraagt Authentik bij elk verzoek opnieuw, dus een ingelogde sessie werkt niet zonder Authentik. Voor de beheerapp is dat gewenst.
-- **Nog te doen.** `FAIL-01` voor de kaart en Jellyfin, `PRX-03` en de koppeling van de kaart aan een eigen applicatie en groep.
+- **Afgerond na deze notitie.** `FAIL-01` voor Jellyfin en de kaart (2026-12-10), `PRX-03` ([`016`](016-firewall-op-backendpoorten-media01.md)) en de koppeling van de kaart aan een eigen applicatie en groep ([`017`](017-wereldkaart-op-game01.md)).

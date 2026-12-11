@@ -1,7 +1,7 @@
 # 016 - Firewallregel op de backendpoorten van media01
 
 - **Datum:** 2026-12-10
-- **Status:** uitgerold en getest (`WEB-02`, `PRX-02`, deel van `PRX-03`); herstarttest nog te doen
+- **Status:** uitgerold en getest (`WEB-02`, `PRX-02`, deel van `PRX-03`); de regel kwam terug na de herstart van `media01` op 2026-12-10
 - **Gerelateerd:** [`009-traefik-als-reverse-proxy.md`](009-traefik-als-reverse-proxy.md), [`010-jellyfin-op-media01.md`](010-jellyfin-op-media01.md), [`011-authentik-op-media01.md`](011-authentik-op-media01.md), [`015-adminapp-met-forward-auth.md`](015-adminapp-met-forward-auth.md)
 
 ## Context
@@ -47,7 +47,7 @@ Daarna werkten de uitnodigingspagina, Authentik, de adminapp en Jellyfin (inlogg
 
 ## Gevolgen
 
-- **Herstarttest nog open.** Ik bevestigde nog niet dat de regel na een herstart van `media01` terugkomt. De service is `enabled` en hangt aan `docker.service`.
+- **Na een herstart.** Na de uitval en herstart van `media01` op 2026-12-10 stond de regel er weer en waren alle zes containers `healthy` ([`incident-report.md`](../../operations/incident-report.md)). Dat was geen geplande herstarttest en ik mat het korte opstartvenster niet. De service is `enabled` en hangt aan `docker.service`.
 - **Kort venster bij het opstarten.** Containers die voor de regel draaien, zijn kort bereikbaar (risico `R-07`).
 - **Elke nieuwe backendpoort.** Voeg ik later een backend op `media01` toe, dan moet ik de poort aan het script toevoegen. Voor de kaartbackend op `game01` komt een aparte, gelijkaardige regel.
 - **Tailscale.** De poorten zijn alleen op het LAN-adres gebonden, dus de regel op `ens18` raakt het Tailscale-verkeer niet. Gebruikers bereiken de webdiensten altijd via Traefik.

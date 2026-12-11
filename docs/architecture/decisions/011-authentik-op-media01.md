@@ -1,7 +1,7 @@
 # 011 - Authentik op media01
 
 - **Datum:** 2026-12-09
-- **Status:** uitgerold op `media01` (2026-12-09); herstarttest en meting volgen
+- **Status:** uitgerold op `media01` (2026-12-09); herstart en meting zijn gedaan, zie Verificatie
 - **Gerelateerd:** [`009-traefik-als-reverse-proxy.md`](009-traefik-als-reverse-proxy.md), [`010-jellyfin-op-media01.md`](010-jellyfin-op-media01.md), [`../resource-budget.md`](../resource-budget.md), [`../../access/tailscale-policy.md`](../../access/tailscale-policy.md), [`../../testing/acceptance-tests.md`](../../testing/acceptance-tests.md)
 
 ## Context
@@ -47,13 +47,13 @@ De database is niet gepubliceerd en staat in het interne netwerk `db`: alleen `s
 | Eerste installatie | `akadmin` aangemaakt via de setupflow | aangemaakt en ingelogd |
 | Via Traefik | `https://auth.pixelpeak.test` toont Authentik | ingelogd op `https://auth.pixelpeak.test/if/user/library` (certificaatwaarschuwing van Traefik) |
 | Netwerken | PostgreSQL alleen in `authentik_db`; server en worker in `authentik_app` en `authentik_db` | `docker inspect`: `authentik-postgresql-1` alleen in `authentik_db`; `authentik-server-1` in `authentik_app` en `authentik_db`. De worker controleerde ik niet afzonderlijk. Na de herdeploy waren alle drie `healthy`. |
-| Herstart van de VM | alles komt zelf terug | `<…>` |
-| Geheugen en CPU | binnen de limieten (`PVE-01`) | `<…>` |
+| Herstart van de VM | alles komt zelf terug | Na de uitval en herstart van `media01` op 2026-12-10 (VM gestart om 11:31) waren alle zes containers `healthy` ([`incident-report.md`](../../operations/incident-report.md)). Dat was geen geplande herstarttest. Op 2026-12-11 stopte en startte ik Authentik met Compose (`PVE-02`): `healthy`, gebruikers en groepen intact. |
+| Geheugen en CPU | binnen de limieten (`PVE-01`) | In rust, 2026-12-11 (`docker stats`): `authentik-server-1` 294 MiB van 1 GiB, `authentik-worker-1` 204 MiB van 768 MiB, `authentik-postgresql-1` 98 MiB van 512 MiB. Zie [`resource-budget.md`](../resource-budget.md). |
 
 ## Gevolgen en aandachtspunten
 
 - **Eerste installatie.** De setupflow voor `akadmin` is open voor iedereen die de poort bereikt, tot ik hem afrond. Ik doorloop hem direct na de uitrol.
 - **Geheugen.** Authentik is de zwaarste dienst op `media01`. Ik controleer met `docker stats` of de limieten volstaan, en pas ze aan als de container door een te lage limiet wordt gestopt.
-- **Back-up.** De data zit in het volume `database` en in `./data`. Een back-up regel ik bij de afwerking van het dossier.
+- **Back-up.** De data zit in het volume `database` en in `./data`. Ik maakte in dit lab geen back-up van die volumes en ze horen niet in de repository. Bij verlies bouw ik Authentik opnieuw op volgens het [runbook](../../operations/installation-runbook.md). In productie zou ik de database dumpen en buiten de VM bewaren.
 - **Versies.** Een nieuwe Authentik-versie vraagt een nieuw officieel `compose.yml` en een controle van mijn afwijkingen.
 - **Tests:** `IAM-01` tot en met `IAM-06`, `JEL-01`, `JEL-02`, `SEC-01`, `SEC-02`, `VPN-01` en `VPN-04`.

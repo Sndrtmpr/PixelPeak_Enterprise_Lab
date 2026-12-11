@@ -49,7 +49,7 @@ Dit document toont welke verkeersstromen in mijn PixelPeak-lab zijn toegestaan o
 | F15 | Gebruiker met `pp-map-viewers` | `map.pixelpeak.test` | tcp 443, forward auth | Toestaan | Alleen leden van de kaartgroep zien de kaart. De andere groepen worden geweigerd. | TRF, AK | `MAP-01`, `MAP-02` |
 | F16 | Client met zelf toegevoegde identiteitsheaders | adminapp en kaart | tcp 443 | Weigeren (headers worden verwijderd) | De adminapp vertrouwt de headers van Traefik. Een client mag ze niet zelf kunnen instellen. | TRF | `IAM-02`, `MAP-03` |
 | F17 | Gebruiker, tijdens een uitval van Authentik | adminapp, kaart en nieuwe Jellyfin-login | tcp 443 | Weigeren (sluit bij uitval) | De routes gaan dicht in plaats van open. De uitnodigingspagina blijft bereikbaar. | TRF | `FAIL-01` |
-| F18 | Playtester | Minecraft op `game01` | tcp 25565 | Alleen toestaan voor spelers op de whitelist | Tweede controle naast het netwerk. Zonder gelicentieerd account kan ik dit nog niet bewijzen. | WL | `MC-01` (geblokkeerd) |
+| F18 | Playtester | Minecraft op `game01` | tcp 25565 | Alleen toestaan voor spelers op de whitelist | Tweede controle naast het netwerk. Dat `online-mode` aan staat, bewees ik met een login zonder account (Encryption Request). Zonder gelicentieerd account kan ik de whitelist zelf niet bewijzen. | WL | `MC-01` (deel 1b geslaagd, rest geblokkeerd) |
 | F19 | Andere machine | `game01` | tcp 25575 (RCON) | Weigeren | RCON is uitgeschakeld en niet gepubliceerd. | Containerconfiguratie, TS | `MC-02` |
 | F20 | Elke host | PostgreSQL van Authentik | tcp 5432 | Weigeren | De database wordt niet op de host gepubliceerd. Alleen de Authentik-containers bereiken ze via het interne Docker-netwerk. | Containerconfiguratie | `PRX-03` |
 | F21 | Elke host | Traefik-dashboard | tcp 8080 op `edge01` | Weigeren | Het dashboard is uitgeschakeld (`api.dashboard: false`, `api.insecure: false`) en niet gepubliceerd. | TRF-configuratie | `PRX-03` |
@@ -67,4 +67,4 @@ Dit document toont welke verkeersstromen in mijn PixelPeak-lab zijn toegestaan o
 
 - De firewallregels in `DOCKER-USER` gelden voor poorten die Docker publiceert. Ze beperken geen poorten die rechtstreeks door een proces op de host worden geopend (zoals SSH).
 - Ik testte vanaf het labnetwerk met `game01` en mijn laptop (via NetBird op het lab), en vanaf het tailnet met drie testidentiteiten (`admin-test`, `playtester-test`, `media-test`). Een toestel zonder tailnet-identiteit testte ik bij `SEC-01` met Tailscale uitgeschakeld: daar was geen enkele poort bereikbaar.
-- `F18` is niet bewezen, want ik heb geen gelicentieerd Minecraft Java-account (`MC-01` is geblokkeerd).
+- `F18` is maar gedeeltelijk bewezen: `online-mode` staat aan (login zonder account kreeg een Encryption Request, `MC-01` deel 1b), maar de whitelist met een echte speler kon ik niet testen, want ik heb geen gelicentieerd Minecraft Java-account (`MC-01` deel 2 is geblokkeerd).

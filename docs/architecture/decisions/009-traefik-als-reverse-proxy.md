@@ -1,7 +1,7 @@
 # 009 - Traefik als reverse proxy op edge01
 
 - **Datum:** 2026-12-08
-- **Status:** uitgerold op `edge01` en getest met een tijdelijke testbackend (2026-12-08 en 2026-12-09); de echte backends volgen
+- **Status:** uitgerold op `edge01` en getest met een tijdelijke testbackend (2026-12-08 en 2026-12-09); alle vijf de backends draaien sindsdien achter Traefik (`PRX-01` deel 8, 2026-12-10)
 - **Gerelateerd:** [`008-interne-dns-met-split-dns.md`](008-interne-dns-met-split-dns.md), [`006-docker-installeren-via-officiele-repository.md`](006-docker-installeren-via-officiele-repository.md), [`../../access/tailscale-policy.md`](../../access/tailscale-policy.md), [`../../testing/acceptance-tests.md`](../../testing/acceptance-tests.md)
 
 ## Context
@@ -13,7 +13,7 @@ Traefik draait op `edge01` en is het enige normale toegangspunt voor de webdiens
 - Traefik bereikt de backends op `media01` en `game01`, maar eindgebruikers niet rechtstreeks;
 - security headers centraal, accesslogging zonder gevoelige gegevens, en geen onbeveiligd dashboard.
 
-Authentik, Jellyfin, de uitnodigingspagina en de kaartbackend bestaan nog niet. Daarom begin ik met de routering zelf en test ik die met een tijdelijke testbackend (`whoami`, na de tests uit de bestanden verwijderd).
+Authentik, Jellyfin, de uitnodigingspagina en de kaartbackend bestonden op dat moment nog niet. Daarom begon ik met de routering zelf en test ik die met een tijdelijke testbackend (`whoami`, na de tests uit de bestanden verwijderd).
 
 ## Beslissing
 

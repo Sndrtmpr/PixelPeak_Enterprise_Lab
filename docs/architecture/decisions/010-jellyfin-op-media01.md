@@ -1,7 +1,7 @@
 # 010 - Jellyfin op media01
 
 - **Datum:** 2026-12-09
-- **Status:** uitgerold en getest op `media01` (2026-12-09); de proxy-instelling volgt
+- **Status:** uitgerold en getest op `media01` (2026-12-09); de bekende proxy (`10.20.27.201`) staat ingesteld, zie [`014`](014-jellyfin-sso-met-authentik.md)
 - **Gerelateerd:** [`009-traefik-als-reverse-proxy.md`](009-traefik-als-reverse-proxy.md), [`006-docker-installeren-via-officiele-repository.md`](006-docker-installeren-via-officiele-repository.md), [`../resource-budget.md`](../resource-budget.md), [`../../access/tailscale-policy.md`](../../access/tailscale-policy.md), [`../../testing/acceptance-tests.md`](../../testing/acceptance-tests.md)
 
 ## Context
@@ -48,6 +48,6 @@ Ik draai het officiële image `jellyfin/jellyfin` in Docker Compose. De opstelli
 - **Eerste installatie.** De setupwizard van Jellyfin is open tot er een beheerder bestaat. Ik doorloop hem direct na de uitrol, vanaf mijn laptop met het admin-profiel.
 - **Vertrouwde proxy.** Jellyfin moet het adres van Traefik (`10.20.27.201`) als bekende proxy kennen, anders ziet het alle clients met dat adres. Ik controleer waar die instelling staat bij de uitrol.
 - **Inloggen met Authentik.** Jellyfin ondersteunt OIDC niet standaard. Dat werk ik uit bij de Authentik-stap (`IAM-*`, `JEL-*`), waarschijnlijk met een plugin. Tot dan gebruik ik lokale gebruikers.
-- **Backendisolatie.** Dat alleen Traefik bij `10.20.27.202:8096` kan, regel ik nog met `DOCKER-USER` (`PRX-03`). Nu staat de poort open op het hele labnetwerk.
+- **Backendisolatie.** Dat alleen Traefik bij `10.20.27.202:8096` kan, regelde ik daarna met `DOCKER-USER` ([`016`](016-firewall-op-backendpoorten-media01.md), `PRX-02` en `PRX-03`). Vóór die regel stond de poort open op het hele labnetwerk.
 - **Opstartvolgorde.** Jellyfin bindt aan het LAN-adres. Dat bestaat al bij het opstarten, dus de opstartvolgorde met Tailscale (`R-01`) speelt hier niet.
 - **Tests:** `PRX-01` (route naar een echte backend), `PRX-02`, `VPN-01`, `JEL-01`, `JEL-02` en de meting `PVE-01`.

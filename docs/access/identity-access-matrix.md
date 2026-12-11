@@ -1,6 +1,6 @@
 # Identity- en toegangsmatrix
 
-Deze matrix toont welke groep in Authentik welke toegang geeft, en welke testgebruikers ik gebruik. Een lege cel (`-`) betekent dat ik geen toegang verwacht en, waar een test-ID staat, dat ik dat ook gemeten heb. Wat ik niet zelf bevestigd heb, markeer ik met "te bevestigen".
+Deze matrix toont welke groep in Authentik welke toegang geeft, en welke testgebruikers ik gebruik. Een lege cel (`-`) betekent dat ik geen toegang verwacht en, waar een test-ID staat, dat ik dat ook gemeten heb. Waar ik alleen de instelling gecontroleerd heb en geen aparte login testte, vermeld ik dat.
 
 ## Groepen
 
@@ -10,7 +10,7 @@ Deze matrix toont welke groep in Authentik welke toegang geeft, en welke testgeb
 | `pp-playtesters` | Goedgekeurde spelers. De groep zelf geeft geen webtoegang (`IAM-06`). | - | - | - | Via het VPN-recht (`group:minecraft` in Tailscale) en de whitelist, niet via deze groep. |
 | `pp-map-viewers` | Mag de wereldkaart zien. | - | - | Ja (`MAP-01`) | - |
 | `pp-media-users` | Mag Jellyfin gebruiken. | Ja (`JEL-01`, SSO) | - | - (`MAP-02`) | - |
-| `pp-it-admins` | Beheer van de adminapp, met TOTP als tweede factor. | te bevestigen | Ja, met TOTP (`IAM-01`) | te bevestigen | Beheer via SSH (zie Tailscale-policy) |
+| `pp-it-admins` | Beheer van de adminapp, met TOTP als tweede factor. | Ja, als beheerdersrol (binding gecontroleerd, zie Beperkingen) | Ja, met TOTP (`IAM-01`) - (`pp-test-it` geweigerd, 2026-12-11) | Beheer via SSH (zie Tailscale-policy) |
 
 ## Testgebruikers
 
@@ -35,5 +35,5 @@ In Tailscale bepaalt `group:minecraft` wie poort `25565` van `game01` bereikt, e
 
 ## Beperkingen
 
-- De rijen "te bevestigen" bij `pp-it-admins` (toegang tot Jellyfin en de kaart) heb ik nog niet gemeten. Ik kijk de bindingen na in Authentik (**Applicaties**, per applicatie **Beleidsbindingen**) en vul ze in.
+- De cellen van `pp-it-admins` voor Jellyfin en de kaart controleerde ik op 2026-12-11 in Authentik, bij **Applicaties** onder de bindingen van elke applicatie. `Jellyfin` is gebonden aan `pp-media-users` en `pp-it-admins` (en aan niets anders), `PixelPeak wereldkaart` alleen aan `pp-map-viewers` en `PixelPeak admin` alleen aan `pp-it-admins`. Voor de kaart testte ik het resultaat ook: `pp-test-it` kreeg op `https://map.pixelpeak.test` `Toestemming geweigerd`. Voor Jellyfin testte ik geen inlog van `pp-test-it`; die cel volgt uit de binding.
 - De toegang tot Minecraft zelf is niet getest, omdat ik geen gelicentieerd account heb (`MC-01`).

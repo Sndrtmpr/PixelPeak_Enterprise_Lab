@@ -1,13 +1,20 @@
 # Traefik - DYNAMISCHE configuratie: routes en backends voor de PixelPeak-webdiensten.
 # Traefik leest deze map en past wijzigingen automatisch toe (watch: true).
 #
-# Let op: de backends bestaan nog niet allemaal. Een route naar een backend die niet draait
-# geeft 502/504 totdat de dienst er staat. De backendpoorten hieronder zijn mijn plan;
-# ik houd ze gelijk met de Compose-bestanden op media01 en game01.
-#
 #   media01 = 10.20.27.202    game01 = 10.20.27.203
 #
-# Beveiliging via Authentik (forward auth en OIDC) voeg ik toe bij de Authentik-stap.
+# Alle vijf de backends draaien. De poorten hieronder komen overeen met de Compose-bestanden
+# op media01 en game01 (8096 Jellyfin, 9000 Authentik, 8080 adminapp, 8081 uitnodigingspagina,
+# 8090 wereldkaart). Een backend die niet draait, geeft 502/504.
+#
+# Beveiliging per route:
+#   jellyfin  secure-headers; inloggen gebeurt via de SSO-plugin van Jellyfin met Authentik (OIDC)
+#   auth      secure-headers; Authentik heeft zijn eigen loginflows
+#   join      secure-headers; publiek, geen login (de pagina is statisch)
+#   admin     secure-headers, strip-identity-headers, authentik (forward auth, groep pp-it-admins en TOTP)
+#   map       secure-headers, strip-identity-headers, authentik (forward auth, groep pp-map-viewers)
+# De groepscontrole zelf staat in Authentik, niet in dit bestand. Is Authentik niet bereikbaar,
+# dan gaan admin en map dicht (fail-closed, test FAIL-01).
 
 http:
   middlewares:

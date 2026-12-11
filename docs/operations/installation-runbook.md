@@ -1,6 +1,6 @@
 # Installatierunbook
 
-Reproduceerbare stappen om de drie VM's (`edge01`, `media01`, `game01`) van nul op te bouwen. Dit document wordt aangevuld naarmate de opdracht vordert. Voor elke stap staat een **controle** waarmee je weet dat je naar de volgende stap kan.
+Reproduceerbare stappen om de drie VM's (`edge01`, `media01`, `game01`) van nul op te bouwen en te beheren. Voor elke stap staat een **controle** waarmee je weet dat je naar de volgende stap kan. Secties 1 t.e.m. 9 bouwen de basis (VM, netwerk, SSH, Tailscale). Secties 10 t.e.m. 18 bouwen de diensten en beschrijven het beheer. De afwegingen achter elke keuze staan in [`../architecture/decisions/overview.md`](../architecture/decisions/overview.md).
 
 
 **Gebruikte gegevens** (zie [`docs/network/ip-plan.md`](../network/ip-plan.md)):
@@ -258,14 +258,200 @@ sudo ss -tulpn
 
 Uitvoer bewaard (zonder publieke IP-adressen) in `docs/network/` of `docs/testing/`. Na de installatie van de diensten maak je dezelfde inventaris opnieuw en vergelijk je.
 
-## 10. Nog uit te werken
+## 10. Docker Engine en Compose
 
-- [*] Docker Engine en Docker Compose v2 installeren (repository-methode en versiecontrole)
-- [ ] Tailscale-policy aanscherpen (tags, Minecraft-groep, DNS en Traefik voor gewone gebruikers)
-- [ ] Split DNS en interne DNS op `edge01`
-- [ ] Minecraft op `game01`
-- [ ] Traefik, Jellyfin, uitnodigingspagina en wereldkaart
-- [ ] Authentik, OIDC, forward auth en MFA
+Op elke VM, volgens beslissing [`006`](../architecture/decisions/006-docker-installeren-via-officiele-repository.md). Ik installeer uit de officiële Docker-repository en voeg mijn gebruiker niet toe aan de groep `docker`: alle Docker-opdrachten gaan met `sudo`.
+
+Eerst controleren dat er niets conflicteert:
+
+```bash
+dpkg -l | grep -E "docker|podman|containerd|runc"
+systemctl is-active ufw firewalld
+sudo ss -tulpn
+```
+
+Daarna de repository toevoegen en installeren met de stappen uit `006` (sleutel in `/etc/apt/keyrings`, `docker.sources`, dan `docker-ce`, `docker-ce-cli`, `containerd.io`, `docker-buildx-plugin`, `docker-compose-plugin`).
+
+**Controle:**
+
+```bash
+sudo systemctl is-active docker
+sudo docker --version
+sudo docker compose version
+```
+
+Docker is `active` en beide versies verschijnen.
+
+## 11. Repository en geheimen op de VM's
+
+Elke dienst heeft een eigen map in de repository en draait als eigen Compose-project vanuit `/home/sander/<dienst>`:
+
+| VM | Mappen (Compose-projecten) |
+|---|---|
+| `edge01` | `dns`, `traefik` |
+| `media01` | `authentik`, `jellyfin`, `adminapp`, `join-page` |
+| `game01` | `minecraft`, `world-map` |
+
+1. Kopieer de map van de dienst naar de VM (met `scp` of `git clone`). Over Tailscale of het labadres, met mijn SSH-sleutel.
+2. Maak in elke map de `.env` uit het voorbeeld: `cp .env.example .env`.
+3. Vul de waarden in. Geheimen (zoals `PG_PASS` en `AUTHENTIK_SECRET_KEY`) genereer ik op de VM met `openssl rand`. Ze komen alleen in `.env` met rechten `600`.
+4. Controleer dat `.env` niet in Git staat.
+
+```bash
+chmod 600 .env
+git check-ignore -v .env
+```
+
+**Controle:** `git check-ignore` toont de regel uit `.gitignore` die `.env` uitsluit. In de repository staat alleen `.env.example`.
+
+Naast de losse projecten staat per VM een `compose.yml` die alle diensten van die VM bundelt (`include:`). Daarmee controleer ik de volledige configuratie zonder iets te starten:
+
+```bash
+sudo docker compose -f compose.yml config -q
+```
+
+De uitvoer is leeg en de exitcode is `0`. Start dit gebundelde bestand niet naast de losse projecten: de containernamen zijn vast en zouden botsen.
+
+## 12. `edge01`: DNS, certificaten en Traefik
+
+**12.1 Interne DNS** ([`008`](../architecture/decisions/008-interne-dns-met-split-dns.md)). In `edge01/dns` staan twee dnsmasq-containers: `dns-lan` (labadres) en `dns-ts` (Tailscale-adres). Daarna in de Tailscale-adminconsole de Split DNS-regel voor `pixelpeak.test` naar het Tailscale-adres van `edge01` zetten.
+
+```bash
+cd ~/dns
+sudo docker compose up -d --build
+sudo docker compose ps
+```
+
+**Controle:** beide containers draaien en `dig @10.20.27.201 jellyfin.pixelpeak.test` geeft `10.20.27.201` (test `DNS-01`).
+
+**12.2 Lab-CA en servercertificaat** ([`013`](../architecture/decisions/013-lab-ca-en-certificaten.md)). Op `edge01` maak ik met `openssl` een kleine CA (`PixelPeak Lab CA`) en een servercertificaat voor `pixelpeak.test` met SAN-namen voor `jellyfin`, `auth`, `admin`, `join` en `map`. De map `certs/` staat niet in Git. Alleen het publieke `ca.crt` wordt verspreid.
+
+**12.3 Traefik** ([`009`](../architecture/decisions/009-traefik-als-reverse-proxy.md)):
+
+```bash
+cd ~/traefik
+sudo docker compose up -d
+sudo docker compose ps
+```
+
+**Controle:**
+
+```bash
+curl -sk -o /dev/null -w "%{http_code}\n" https://jellyfin.pixelpeak.test --resolve jellyfin.pixelpeak.test:443:10.20.27.201
+```
+
+Het dashboard is uitgeschakeld en poort 8080 is niet gepubliceerd. Een code `302` of `502` bevestigt dat Traefik antwoordt. `502` betekent dat de backend nog niet draait.
+
+## 13. `media01`: Authentik, Jellyfin, adminapp en uitnodigingspagina
+
+Start de diensten in deze volgorde, elk vanuit zijn eigen map:
+
+```bash
+cd ~/authentik && sudo docker compose up -d
+cd ~/jellyfin  && sudo docker compose up -d
+cd ~/adminapp  && sudo docker compose up -d
+cd ~/join-page && sudo docker compose up -d
+```
+
+**Controle:** `sudo docker ps` toont zes containers (`authentik-server`, `authentik-worker`, `authentik-postgresql`, Jellyfin, adminapp, uitnodigingspagina), allemaal `healthy`. Authentik ([`011`](../architecture/decisions/011-authentik-op-media01.md)) luistert alleen op `10.20.27.202:9000` en PostgreSQL staat alleen in het interne netwerk `authentik_db`.
+
+## 14. Firewallregels op de backendpoorten
+
+Voorkomt dat een andere machine de backends rechtstreeks bereikt en Traefik en Authentik omzeilt ([`016`](../architecture/decisions/016-firewall-op-backendpoorten-media01.md), [`017`](../architecture/decisions/017-wereldkaart-op-game01.md)). Gedaan op `media01` (poorten 8080, 8081, 8096, 9000) en op `game01` (poort 8090), met het bestand uit de map `firewall/` van de betreffende VM:
+
+```bash
+sudo install -m 0755 pp-docker-user.sh /usr/local/sbin/pp-docker-user.sh
+sudo install -m 0644 pp-docker-user.service /etc/systemd/system/pp-docker-user.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now pp-docker-user.service
+```
+
+**Controle:**
+
+```bash
+sudo iptables -S DOCKER-USER
+systemctl is-enabled pp-docker-user.service
+```
+
+De keten toont één `DROP`-regel voor de poorten, met uitzondering van `10.20.27.201`. Meet daarna vanaf een andere machine: `curl` naar de poorten geeft `000` (time-out), vanaf `edge01` geeft het de normale codes (tests `PRX-02`, `PRX-03`, `WEB-02`).
+
+## 15. Authentik instellen (via de webinterface)
+
+Voor deze stappen log ik in als `akadmin` op `https://auth.pixelpeak.test`. De precieze instellingen staan in de beslissingsnotities. Dit is de volgorde:
+
+1. **Groepen** aanmaken: `pp-pending-players`, `pp-playtesters`, `pp-map-viewers`, `pp-media-users`, `pp-it-admins`.
+2. **Enrollment** ([`012`](../architecture/decisions/012-enrollment-met-uitnodiging.md)): de flow `PixelPeak enrollment` met een uitnodigingsstage (`Continue flow without invitation` uit) en `User Write` met `Create users group` = `pp-pending-players`. Uitnodigingen zijn eenmalig en krijgen een korte vervaldatum.
+3. **Jellyfin** ([`014`](../architecture/decisions/014-jellyfin-sso-met-authentik.md)): applicatie `Jellyfin` met een OAuth2/OpenID-provider (confidential, strikte redirect-URI), gebonden aan `pp-media-users` en `pp-it-admins`. In Jellyfin installeer ik de plugin `SSO Authentication` en vul ik de provider in. Het client secret blijft in de pluginconfiguratie op `media01` en komt niet in Git.
+4. **Adminapp** ([`015`](../architecture/decisions/015-adminapp-met-forward-auth.md)): een forward-auth-provider (*single application*) voor `https://admin.pixelpeak.test`, een applicatie `PixelPeak admin` gebonden aan `pp-it-admins`, gekoppeld aan de ingebouwde outpost, met een eigen autorisatieflow die TOTP afdwingt.
+5. **Wereldkaart** ([`017`](../architecture/decisions/017-wereldkaart-op-game01.md)): provider `pp-map-proxy` (forward auth, *single application*, zonder TOTP) en applicatie `PixelPeak wereldkaart` gebonden aan `pp-map-viewers`.
+
+Vervolgens de testgebruikers aanmaken ([`identity-access-matrix.md`](../access/identity-access-matrix.md)) en de toegang controleren met `IAM-01` t.e.m. `IAM-05`.
+
+**Controle:** `pp-test-media` komt in Jellyfin en niet op de adminapp of de kaart. `pp-test-it` komt op de adminapp na TOTP. `pp-test-map` ziet de kaart. Een gebruiker in alleen `pp-pending-players` bereikt niets (`IAM-05`).
+
+## 16. `game01`: Minecraft en wereldkaart
+
+Bij een nieuwe VM bestaat het volume met de wereld nog niet. De kaartgenerator leest dat volume en definieert het als extern, dus maak het eerst:
+
+```bash
+sudo docker volume create minecraft_mc-data
+cd ~/minecraft && sudo docker compose up -d
+cd ~/world-map && sudo docker compose up -d
+```
+
+De configuratie van de server (versie `1.21.11`, maximaal vijf spelers, `online-mode`, whitelist aan, RCON uit) staat in [`007`](../architecture/decisions/007-minecraft-server-configuratie.md).
+
+**Controle:** beide containers zijn `healthy` en het statusbericht van de server komt terug:
+
+```bash
+python3 scripts/mc-status.py <adres-van-game01>
+```
+
+De uitvoer toont de versie, het aantal spelers (`0/5`) en de MOTD, zonder spelersnamen.
+
+**De kaart genereren** (alleen op aanvraag, na verkenning van de wereld):
+
+```bash
+cd ~/world-map
+sudo docker compose --profile generate run --rm map-generator
+```
+
+De kaart is een momentopname. Is de wereld nog nooit verkend, dan toont ze bijna niets. Ik liet de server toen met `forceload` een klein gebied genereren en hief dat daarna op (zie [`017`](../architecture/decisions/017-wereldkaart-op-game01.md)). Stop de Minecraft-server kort voor het genereren, zodat de wereld volledig is opgeslagen.
+
+## 17. Beheer
+
+**Controle van de VM's.** Op elke VM:
+
+```bash
+bash scripts/healthcheck.sh
+```
+
+Het script toont uptime, geheugen, schijf, de status van Docker en Tailscale en alle containers, en eindigt met exitcode 1 als er iets niet klopt. Het toont geen geheimen en geen publieke IP-adressen. Er is geen automatische bewaking of waarschuwing (zie [`resource-budget.md`](../architecture/resource-budget.md)).
+
+**Herstarten van een dienst.** Per dienst vanuit zijn map: `sudo docker compose down` en `sudo docker compose up -d`. Dit testte ik als `PVE-02`. Het stoppen van `adminapp`, `join-page`, `world-map` en de Authentik-worker duurt ongeveer elf seconden. Daarna zijn alle containers weer `healthy` en staan de gebruikers en groepen er nog.
+
+**Na een herstart van `media01` of `game01`.** Controleer dat de firewallregel terug is (`sudo iptables -S DOCKER-USER`). De service start na Docker, dus er is een kort venster waarin de poorten open zijn (risico `R-07`).
+
+**Als `media01` plots niet meer bereikbaar is.** Controleer eerst in Proxmox of de VM nog draait (taakgeschiedenis, `VM 102`). Bij het incident van 2026-12-10 had de host het proces van de VM beëindigd omdat het geheugen van de host op was ([`incident-report.md`](incident-report.md)). Start de VM, controleer met `healthcheck.sh` en kijk in de syslog van de host naar `Out of memory`.
+
+## 18. Gebruikers beheren
+
+Volledige stappen staan in [`enrollment-lifecycle.md`](../access/enrollment-lifecycle.md). Samengevat:
+
+**Nieuwe speler goedkeuren:**
+
+1. In Authentik: de gebruiker toevoegen aan `pp-playtesters` en verwijderen uit `pp-pending-players`.
+2. In de Tailscale-policy: zijn account toevoegen aan `group:minecraft`.
+3. In de Minecraft-whitelist: zijn spelersnaam toevoegen.
+
+**Gebruiker offboarden (twee stappen voor Jellyfin):**
+
+1. In Authentik: de gebruiker deactiveren (**Is actief** uit).
+2. In Jellyfin (Dashboard, **Apparaten**): de apparaten van die gebruiker verwijderen. Zonder deze stap blijft een bestaande sessie werken.
+3. In de Tailscale-policy: het account uit `group:minecraft` halen.
+4. In de Minecraft-whitelist: de spelersnaam verwijderen.
+
+**Geen geheimen in het dossier.** Voeg geen wachtwoorden, uitnodigingslinks, Tailscale-sleutels, client secrets, tokens, TOTP-gegevens, persoonlijke e-mailadressen of ongeredigeerde publieke IP-adressen toe aan Git, screenshots of documentatie. Staat er toch een geheim in Git, dan stop ik, trek ik het in, maak ik een nieuw geheim aan en documenteer ik het incident zonder het geheim te herhalen.
 
 ## Algemene opmerkingen
 

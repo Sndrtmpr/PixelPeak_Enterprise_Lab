@@ -82,7 +82,7 @@ docs/
   network/           IP-plan, zones en toegangsregelmatrix
   access/            Tailscale-policy, reverse proxy, identity-matrix, enrollment-lifecycle
   operations/        installatierunbook, procesdossier, incidentrapport
-  testing/           acceptatietests, risicoregister, evidence/ (geredigeerd bewijs)
+  testing/           acceptatietests, risicoregister, luisterpoort-inventaris, evidence/ (geredigeerd bewijs)
 proxmox/             VM-inventaris, netwerkplan
 edge01/              compose.yml (samenvoeging), traefik/, dns/
 media01/             compose.yml (samenvoeging), authentik/, jellyfin/, adminapp/, join-page/, firewall/
@@ -110,6 +110,7 @@ scripts/             hulpscripts (poortcontrole, status-ping, healthcheck)
 | [`docs/operations/incident-report.md`](docs/operations/incident-report.md) | Incidentrapport over meerdere lagen |
 | [`docs/testing/acceptance-tests.md`](docs/testing/acceptance-tests.md) | Testmatrix met context, resultaat en bewijs |
 | [`docs/testing/risk-register.md`](docs/testing/risk-register.md) | Resterende risico's en verbetervoorstellen |
+| [`docs/testing/listening-ports.md`](docs/testing/listening-ports.md) | Luisterende poorten op de drie VM's, voor en na de installatie van Docker |
 
 ## 5. De omgeving opnieuw opbouwen
 

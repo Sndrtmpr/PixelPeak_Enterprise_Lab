@@ -256,7 +256,7 @@ Op elke VM, voor de installatie van Docker en de diensten:
 sudo ss -tulpn
 ```
 
-Uitvoer bewaard (zonder publieke IP-adressen) in `docs/network/` of `docs/testing/`. Na de installatie van de diensten maak je dezelfde inventaris opnieuw en vergelijk je.
+Uitvoer bewaard (zonder publieke IP-adressen) in `docs/testing/Luisterpoort-inventaris-voor/`. Na de installatie van Docker maak je dezelfde inventaris opnieuw (`docs/testing/Luisterpoort-inventaris-na/`) en vergelijk je. De vergelijking en de bevindingen staan in [`../testing/listening-ports.md`](../testing/listening-ports.md).
 
 ## 10. Docker Engine en Compose
 
